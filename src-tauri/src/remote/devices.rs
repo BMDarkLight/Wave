@@ -314,6 +314,33 @@ mod tests {
     }
 
     #[test]
+    fn unpair_removes_streams_from_other_playlists_and_blocks_an_inflight_page() {
+        let library = library();
+        let source = library
+            .insert_remote_source("wave", "unpair", "Offline Phone", "{}")
+            .unwrap();
+        sync(&library, &source, &[song("1", "One", None)]);
+        let device = library.sync_device_playlist(&source, "Phone").unwrap();
+        let other = library.create_playlist("Keep", None).unwrap();
+        let track = library.get_playlist_tracks(&device).unwrap().remove(0);
+        library
+            .add_track_to_playlist(&other.id, track.path)
+            .unwrap();
+        let mut walk = library.begin_remote_walk(&source).unwrap();
+        library.tombstone_remote_source(&source).unwrap();
+        assert!(library
+            .upsert_remote_page(&mut walk, "wave", &[song("2", "Two", None)])
+            .is_err());
+        assert!(library.get_playlist_tracks(&other.id).unwrap().is_empty());
+        assert!(library
+            .list_playlists(None)
+            .unwrap()
+            .iter()
+            .all(|p| p.id != device));
+        assert!(library.get_default_playlist_tracks().unwrap().is_empty());
+    }
+
+    #[test]
     fn deleting_removes_the_playlist() {
         let library = library();
         let source = library

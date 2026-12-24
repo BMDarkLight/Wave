@@ -67,7 +67,19 @@ pub fn sync_source(
     let _guard = SlotGuard(slot);
 
     rt.set_status(source_id, SourceState::Syncing);
-    let result = walk_catalog(rt, source_id, backend.as_ref());
+    let wave = backend.kind() == "wave";
+    let result = walk_catalog(rt, source_id, backend.as_ref()).and_then(|summary| {
+        if wave {
+            // Publish the catalog before the slow, per-album artwork pass.
+            rt.with_library(|library| {
+                refresh_device(library, source_id)?;
+                super::store::set_source_offline(source_id, false);
+                Ok::<_, String>(())
+            })
+            .map_err(local_failure)?;
+        }
+        Ok(summary)
+    });
     let message = result.as_ref().err().map(|e| e.to_string());
     let recorded = rt.with_library(|library| {
         library.record_remote_sync(source_id, now_timestamp(), message.as_deref())
@@ -97,24 +109,14 @@ pub fn sync_source(
         error: result.as_ref().err().map(|e| e.to_string()),
     });
 
+    if wave {
+        rt.emit(RemoteEvent::LibraryChanged);
+        // An updated share should not wait behind thousands of cover requests.
+        drop(_guard);
+    }
     if result.is_ok() {
         artwork_pass(rt, source_id);
-        // A paired Wave's songs wait for their covers before they show, and
-        // its playlist follows what it shares.
-        if rt.backend(source_id).is_some_and(|b| b.kind() == "wave") {
-            let refreshed = rt.with_library(|library| {
-                library.recompute_remote_visibility(remote_enabled)?;
-                let name = library
-                    .list_remote_sources()?
-                    .into_iter()
-                    .find(|row| row.id == source_id)
-                    .map(|row| row.display_name)
-                    .unwrap_or_else(|| "Wave".to_string());
-                library.sync_device_playlist(source_id, &name).map(drop)
-            });
-            if let Err(e) = refreshed {
-                tracing::warn!("Couldn't update a paired device's songs: {e}");
-            }
+        if wave {
             rt.emit(RemoteEvent::LibraryChanged);
         }
     }
@@ -147,6 +149,17 @@ fn store_working_uri(rt: &RemoteRuntime, source_id: &str, uri: &str) -> Result<(
     })
 }
 
+fn refresh_device(library: &crate::library::Library, source_id: &str) -> Result<(), String> {
+    let source = library
+        .list_remote_sources()?
+        .into_iter()
+        .find(|row| row.id == source_id && row.kind == "wave")
+        .ok_or("Device was removed during sync")?;
+    library
+        .sync_device_playlist(source_id, &source.display_name)
+        .map(drop)
+}
+
 fn walk_catalog(
     rt: &RemoteRuntime,
     source_id: &str,
@@ -163,6 +176,24 @@ fn walk_catalog(
             library.upsert_remote_page(&mut walk, backend.kind(), &page.tracks)
         })
         .map_err(local_failure)?;
+        // Publish the first page of a new playlist promptly. Keep the
+        // previous complete playlist intact during subsequent refreshes.
+        if backend.kind() == "wave" && cursor == 0 && page.next.is_some() {
+            let first = rt
+                .with_library(|library| {
+                    let empty = !library.list_playlists(None)?.iter().any(|p| {
+                        p.peer_source_id.as_deref() == Some(source_id) && p.track_count > 0
+                    });
+                    if empty {
+                        refresh_device(library, source_id)?;
+                    }
+                    Ok::<_, String>(empty)
+                })
+                .map_err(local_failure)?;
+            if first {
+                rt.emit(RemoteEvent::LibraryChanged);
+            }
+        }
         synced += page.tracks.len();
         rt.emit(RemoteEvent::SyncProgress {
             source_id: source_id.to_string(),
@@ -195,6 +226,11 @@ pub fn artwork_pass(rt: &RemoteRuntime, source_id: &str) {
         }
     };
     for (index, (album, album_artist, art_ref)) in albums.iter().enumerate() {
+        if backend.kind() == "wave"
+            && (rt.backend(source_id).is_none() || rt.status(source_id) != SourceState::Ok)
+        {
+            break;
+        }
         if index > 0 {
             std::thread::sleep(ARTWORK_PACING);
         }
@@ -294,6 +330,7 @@ mod tests {
     use uuid::Uuid;
 
     struct FakeBackend {
+        provider: &'static str,
         pages: Vec<Result<CatalogPage, RemoteError>>,
         art: Result<Vec<u8>, RemoteError>,
         art_calls: Mutex<Vec<String>>,
@@ -304,6 +341,7 @@ mod tests {
     impl FakeBackend {
         fn new(pages: Vec<Result<CatalogPage, RemoteError>>) -> Self {
             Self {
+                provider: "plex",
                 pages,
                 art: Ok(png_bytes()),
                 art_calls: Mutex::new(Vec::new()),
@@ -315,7 +353,7 @@ mod tests {
 
     impl RemoteBackend for FakeBackend {
         fn kind(&self) -> &'static str {
-            "plex"
+            self.provider
         }
 
         fn catalog_page(&self, cursor: usize) -> Result<CatalogPage, RemoteError> {
@@ -497,6 +535,61 @@ mod tests {
         );
         assert!(sync_source(&rt, &source, true).is_err());
         assert_eq!(rt.status(&source), SourceState::Blocked);
+    }
+
+    #[test]
+    fn large_wave_walk_publishes_the_first_page_and_every_progress_count() {
+        let library = test_library();
+        let source = library
+            .insert_remote_source("wave", "handset", "Phone", "{}")
+            .unwrap();
+        let playlist = library.sync_device_playlist(&source, "Phone").unwrap();
+        let mut pages = Vec::new();
+        const SONGS: usize = 4207;
+        for start in (0..SONGS).step_by(200) {
+            let end = (start + 200).min(SONGS);
+            let tracks = (start..end)
+                .map(|id| meta(&id.to_string(), "Album", None))
+                .collect();
+            pages.push(page(
+                tracks,
+                Some(SONGS),
+                (end < SONGS).then_some(pages.len() + 1),
+            ));
+        }
+        let mut backend = FakeBackend::new(pages);
+        backend.provider = "wave";
+        let (rt, seen) = runtime(library, &source, backend);
+        sync_source(&rt, &source, true).unwrap();
+        let messages = seen.lock().unwrap();
+        let progress: Vec<_> = messages
+            .iter()
+            .filter_map(|event| match event {
+                RemoteEvent::SyncProgress { synced, total, .. } => Some((*synced, *total)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(progress.len(), 22);
+        assert_eq!(progress[0], (200, Some(SONGS)));
+        assert_eq!(progress.last(), Some(&(SONGS, Some(SONGS))));
+        assert!(progress.windows(2).all(|pair| pair[0].0 < pair[1].0));
+        assert!(
+            messages
+                .iter()
+                .position(|event| matches!(event, RemoteEvent::LibraryChanged))
+                .unwrap()
+                < messages
+                    .iter()
+                    .position(|event| matches!(event, RemoteEvent::SyncFinished { .. }))
+                    .unwrap()
+        );
+        drop(messages);
+        assert!(rt.progress(&source).is_none());
+        assert_eq!(
+            count(&rt, "SELECT COUNT(*) FROM library_tracks"),
+            SONGS as i64
+        );
+        rt.with_library(|l| assert_eq!(l.get_playlist_tracks(&playlist).unwrap().len(), SONGS));
     }
 
     #[test]

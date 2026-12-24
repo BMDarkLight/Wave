@@ -2229,6 +2229,26 @@ pub async fn set_auto_lyrics_download(
 }
 
 #[tauri::command]
+pub async fn get_library_organizer_enabled(
+    settings_state: tauri::State<'_, AppSettingsState>,
+) -> Result<bool, String> {
+    let settings = lock_settings(&settings_state)?;
+    Ok(settings.library_organizer_enabled)
+}
+
+#[tauri::command]
+pub async fn set_library_organizer_enabled(
+    enabled: bool,
+    settings_state: tauri::State<'_, AppSettingsState>,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    let mut settings = lock_settings(&settings_state)?;
+    settings.library_organizer_enabled = enabled;
+    settings.save(&app)?;
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn get_playlist_mashing_enabled(
     settings_state: tauri::State<'_, AppSettingsState>,
 ) -> Result<bool, String> {
@@ -3196,6 +3216,66 @@ pub struct MetadataEditFailureDto {
     pub reason: String,
 }
 
+#[derive(serde::Deserialize)]
+pub struct OrganizerChange {
+    id: String,
+    path: String,
+    edit: TagEdit,
+}
+
+/// Each matched track can have a different title, artist and position.
+/// Only the organizer can opt into library-only changes for a synced server.
+#[tauri::command]
+pub async fn organize_tracks(
+    changes: Vec<OrganizerChange>,
+    app: tauri::AppHandle,
+) -> Result<MetadataEditResultDto, String> {
+    blocking(move || {
+        let enabled = app
+            .state::<AppSettingsState>()
+            .0
+            .lock()
+            .map_err(lock_poisoned)?
+            .remote_sources_enabled;
+        let state = app.state::<LibraryState>();
+        let library = state.0.lock().map_err(lock_poisoned)?;
+        let mut updated = 0;
+        let mut failed = Vec::new();
+        for OrganizerChange { id, path, edit } in changes {
+            let apply = || -> Result<(), String> {
+                if edit.cover.is_some() {
+                    return Err("Use the file metadata editor to change artwork".into());
+                }
+                let edit = edit.resolve()?;
+                if edit.is_empty() {
+                    return Err("No changes to save".into());
+                }
+                let track = library
+                    .get_track_details(&path)?
+                    .ok_or("Track has left the library")?;
+                if track.id != id {
+                    return Err("Track changed since the organizer opened".into());
+                }
+                if track.source_state.as_deref() == Some("remote") {
+                    library.edit_remote_tags(&path, &edit)?;
+                    Ok(())
+                } else {
+                    write_track_metadata(&app, &library, &path, &edit)
+                }
+            };
+            match apply() {
+                Ok(()) => updated += 1,
+                Err(reason) => failed.push(MetadataEditFailureDto { path, reason }),
+            }
+        }
+        if updated > 0 {
+            library.recompute_remote_visibility(enabled)?;
+        }
+        Ok(MetadataEditResultDto { updated, failed })
+    })
+    .await
+}
+
 /// Write tag changes into the given files, then bring their library rows in
 /// line with what was written.
 #[tauri::command]
@@ -3876,8 +3956,13 @@ pub async fn set_output_device(
     let gapless = guard.gapless_enabled();
     let normalization = guard.volume_normalization_enabled();
 
-    // Build a new player on the requested device.
-    let mut new_player = AudioPlayer::new_with_device(&device_name)?;
+    // Build a new player on the requested device. An empty name means the
+    // default output device, so deselecting a named device restores it.
+    let mut new_player = if device_name.is_empty() {
+        AudioPlayer::new()?
+    } else {
+        AudioPlayer::new_with_device(&device_name)?
+    };
     new_player.queue = queue;
     new_player.repeat = repeat;
     new_player.set_volume(volume)?;

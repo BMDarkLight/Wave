@@ -27,6 +27,8 @@ use reqwest::header::ACCEPT;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use super::ToolUpdate;
+
 /// Folder under the app data dir that holds both programs.
 pub const TOOLS_DIR: &str = "tools";
 const MANIFEST: &str = "tools.json";
@@ -136,6 +138,7 @@ pub struct Installed {
     pub checked_at: u64,
 }
 
+/// A newer release of an installed program, found without downloading it.
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Manifest {
     #[serde(default)]
@@ -177,6 +180,24 @@ pub fn all_installed(dir: &Path) -> bool {
 
 fn is_stale(entry: &Installed, now: u64) -> bool {
     now.saturating_sub(entry.checked_at) >= STALE_AFTER.as_secs()
+}
+
+/// Whether an installed program is due for an update check.
+pub fn needs_check(dir: &Path) -> bool {
+    let now = now();
+    Tool::ALL
+        .iter()
+        .any(|&tool| installed(dir, tool).is_some_and(|entry| is_stale(&entry, now)))
+}
+
+/// Remember that the installed programs were just checked against GitHub.
+pub fn touch_checked(dir: &Path) {
+    let mut manifest = read_manifest(dir);
+    let now = now();
+    for entry in manifest.tools.values_mut() {
+        entry.checked_at = now;
+    }
+    let _ = write_manifest(dir, &manifest);
 }
 
 // ── GitHub ────────────────────────────────────────────────────────────────
@@ -237,6 +258,25 @@ fn latest_release(tool: Tool) -> Result<Release, String> {
         .map_err(|e| format!("Could not look up the latest {}: {e}", tool.key()))
 }
 
+/// The verified asset of the latest release for this machine.
+fn latest_asset(tool: Tool) -> Result<(String, Asset, String), String> {
+    let (asset_name, _) = asset_for_this_machine(tool)
+        .ok_or_else(|| format!("{} has no build for this computer", tool.key()))?;
+    let release = latest_release(tool)?;
+    let asset = release
+        .assets
+        .iter()
+        .find(|a| a.name == asset_name)
+        .ok_or_else(|| format!("The latest {} release has no {asset_name}", tool.key()))?;
+    let expected = asset.sha256().ok_or_else(|| {
+        format!(
+            "The latest {} release lists no checksum for {asset_name}, so it was not installed",
+            tool.key()
+        )
+    })?;
+    Ok((release.tag_name, asset.clone(), expected))
+}
+
 // ── Install ───────────────────────────────────────────────────────────────
 
 /// Download progress for one program.
@@ -254,22 +294,12 @@ pub fn ensure(
     tool: Tool,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<PathBuf, String> {
-    let (asset_name, layout) = asset_for_this_machine(tool)
+    let (_, layout) = asset_for_this_machine(tool)
         .ok_or_else(|| format!("{} has no build for this computer", tool.key()))?;
     fs::create_dir_all(dir).map_err(|e| format!("Could not create the tools folder: {e}"))?;
 
-    let release = latest_release(tool)?;
-    let asset = release
-        .assets
-        .iter()
-        .find(|a| a.name == asset_name)
-        .ok_or_else(|| format!("The latest {} release has no {asset_name}", tool.key()))?;
-    let expected = asset.sha256().ok_or_else(|| {
-        format!(
-            "The latest {} release lists no checksum for {asset_name}, so it was not installed",
-            tool.key()
-        )
-    })?;
+    let (tag, asset, expected) = latest_asset(tool)?;
+    let asset_name = &asset.name;
 
     let mut manifest = read_manifest(dir);
     let target = tool.path(dir);
@@ -279,7 +309,7 @@ pub fn ensure(
         .filter(|entry| entry.sha256 == expected && target.is_file());
     if current.is_none() {
         let part = dir.join(format!(".{asset_name}.part"));
-        let result = download_verified(asset, &expected, &part, &mut |received| {
+        let result = download_verified(&asset, &expected, &part, &mut |received| {
             progress(Progress {
                 tool,
                 received,
@@ -294,7 +324,7 @@ pub fn ensure(
     manifest.tools.insert(
         tool.key().to_string(),
         Installed {
-            tag: release.tag_name,
+            tag,
             sha256: expected,
             checked_at: now(),
         },
@@ -311,23 +341,35 @@ pub fn install_all(dir: &Path, progress: &mut dyn FnMut(Progress)) -> Result<(),
     Ok(())
 }
 
-/// Update each installed program that hasn't been checked for a day. Failures
-/// are only logged: the copy already installed keeps working until YouTube
-/// changes something.
-pub fn refresh_if_stale(dir: &Path) {
-    let manifest = read_manifest(dir);
-    let now = now();
+fn update_for(
+    tool: Tool,
+    current: Option<Installed>,
+    latest_tag: &str,
+    latest_sha: &str,
+) -> Option<ToolUpdate> {
+    let current = current?;
+    // A re-tag with the same verified asset needs no download.
+    (current.sha256 != latest_sha).then(|| ToolUpdate {
+        tool: tool.key().to_string(),
+        installed: current.tag,
+        latest: latest_tag.to_string(),
+    })
+}
+
+/// Ask GitHub whether a newer build of any installed program is out, without
+/// downloading or changing anything.
+pub fn check_updates(dir: &Path) -> Result<Vec<ToolUpdate>, String> {
+    let mut updates = Vec::new();
     for tool in Tool::ALL {
-        let stale = manifest
-            .tools
-            .get(tool.key())
-            .is_some_and(|entry| is_stale(entry, now));
-        if stale {
-            if let Err(e) = ensure(dir, tool, &mut |_| {}) {
-                tracing::warn!("Online play: could not update {}: {e}", tool.key());
-            }
+        let Some(current) = installed(dir, tool) else {
+            continue;
+        };
+        let (tag, _, expected) = latest_asset(tool)?;
+        if let Some(update) = update_for(tool, Some(current), &tag, &expected) {
+            updates.push(update);
         }
     }
+    Ok(updates)
 }
 
 /// Delete both programs and everything yt-dlp cached beside them.
@@ -575,6 +617,31 @@ mod tests {
         assert!(is_stale(&entry(now - STALE_AFTER.as_secs()), now));
         // A clock that went backwards is not a reason to download.
         assert!(!is_stale(&entry(now + 60), now));
+    }
+
+    #[test]
+    fn an_update_is_offered_only_when_the_verified_asset_changed() {
+        let entry = Installed {
+            tag: "2025.1".into(),
+            sha256: "a".repeat(64),
+            checked_at: 0,
+        };
+        assert_eq!(
+            update_for(Tool::YtDlp, Some(entry.clone()), "2026.1", &"b".repeat(64)),
+            Some(ToolUpdate {
+                tool: "yt-dlp".into(),
+                installed: "2025.1".into(),
+                latest: "2026.1".into(),
+            })
+        );
+        assert_eq!(
+            update_for(Tool::YtDlp, Some(entry.clone()), "2026.1", &"a".repeat(64)),
+            None
+        );
+        assert_eq!(
+            update_for(Tool::YtDlp, None, "2026.1", &"b".repeat(64)),
+            None
+        );
     }
 
     fn zip_of(path: &Path, files: &[(&str, &[u8])]) {

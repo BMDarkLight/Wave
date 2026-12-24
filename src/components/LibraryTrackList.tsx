@@ -42,6 +42,7 @@ import Artwork from "./Artwork";
 import VirtualizedList from "./VirtualizedList";
 import ContextMenu, { type ContextMenuAnchor } from "./ContextMenu";
 import MobileFilterField from "./MobileFilterField";
+import DeviceSync from "./DeviceSync";
 import { useBackLayer } from "../utils/backLayers";
 import { formatTime } from "../utils/format";
 import {
@@ -91,6 +92,7 @@ export default function LibraryTrackList({
   mainSearchResultsSubtitle,
   mainSearchResultsPanel,
   selectedPlaylist,
+  devicePeer,
   deviceOnline,
   playlist,
   sortedPlaylist,
@@ -110,6 +112,7 @@ export default function LibraryTrackList({
   favoritePaths,
   menuTrackPath,
   onPlayPause,
+  onOrganize,
   onAddFolderAndroid,
   onOpenAddFromLibrary,
   onOpenAddTrackMenu,
@@ -144,6 +147,7 @@ export default function LibraryTrackList({
   mainSearchResultsPanel: ReactNode;
   selectedPlaylist: PlaylistInfo | null;
   /** For a paired device's playlist: whether that device is in reach. */
+  devicePeer?: import("../utils/peers").WavePeer;
   deviceOnline?: boolean;
   playlist: Track[];
   sortedPlaylist: Track[];
@@ -163,6 +167,7 @@ export default function LibraryTrackList({
   favoritePaths: Set<string>;
   menuTrackPath: string | null;
   onPlayPause: () => void;
+  onOrganize?: () => void;
   onAddFolderAndroid: () => void;
   onOpenAddFromLibrary: () => void;
   onOpenAddTrackMenu: () => void;
@@ -551,36 +556,41 @@ export default function LibraryTrackList({
                   className="delete-action"
                   onClick={fromMenu(() => onDeletePlaylist(ownPlaylist.id))}
                 >
-                  <BiTrash /> Delete
+                  <BiTrash />{" "}
+                  {ownPlaylist.peer_source_id ? "Unpair device" : "Delete"}
                 </button>
               </ContextMenu>
             )}
           </div>
         </div>
-        <p>
-          {mainSearchQuery.trim()
-            ? mainSearchResultsSubtitle
-            : playlist.length
-              ? filter.trim()
-                ? `${shownRows.length} of ${playlist.length} tracks`
-                : `${playlist.length} tracks in this playlist`
-              : isLoadingPlaylist
-                ? "Loading tracks…"
-                : "No tracks in this playlist"}
+        <p className="library-summary">
+          {devicePeer &&
+          !mainSearchQuery.trim() &&
+          (devicePeer.sync_state === "syncing" || playlist.length === 0)
+            ? null
+            : mainSearchQuery.trim()
+              ? mainSearchResultsSubtitle
+              : playlist.length
+                ? filter.trim()
+                  ? `${shownRows.length} of ${playlist.length} tracks`
+                  : `${playlist.length} tracks in this playlist`
+                : isLoadingPlaylist
+                  ? "Loading tracks…"
+                  : "No tracks in this playlist"}
           {!mainSearchQuery.trim() &&
           ((isScanningFolder &&
             (selectedPlaylist?.sync_folder ||
               isLibraryPlaylistName(selectedPlaylist?.name))) ||
             (isImporting && selectedPlaylist?.sync_folder)) ? (
-            <>
-              {" · "}
+            <span className="library-sync-state">
+              <span aria-hidden>·</span>
               <span className="playlist-sync-badge playlist-sync-badge-active">
                 <BiSync className="playlist-sync-spin" /> Syncing…
               </span>
-            </>
+            </span>
           ) : !mainSearchQuery.trim() && selectedPlaylist?.sync_folder ? (
             <span className="playlist-synced-note">
-              {" · "}
+              <span aria-hidden>·</span>
               <span
                 className="playlist-sync-badge"
                 title={selectedPlaylist.sync_folder}
@@ -592,7 +602,7 @@ export default function LibraryTrackList({
             </span>
           ) : !mainSearchQuery.trim() && selectedPlaylist?.peer_source_id ? (
             <span className="playlist-synced-note">
-              {" · "}
+              <span aria-hidden>·</span>
               <span className="playlist-device-badge">
                 <span
                   className={`device-status-dot${deviceOnline ? " online" : ""}`}
@@ -604,6 +614,14 @@ export default function LibraryTrackList({
               </span>
             </span>
           ) : null}
+          {devicePeer && !mainSearchQuery.trim() && (
+            <DeviceSync peer={devicePeer} />
+          )}
+          {isLibrary && onOrganize && !mainSearchQuery.trim() && (
+            <button type="button" className="filter-chip" onClick={onOrganize}>
+              <BiEditAlt aria-hidden /> Organize library
+            </button>
+          )}
           {isLibrary && hasRemote && !mainSearchQuery.trim() && (
             <button
               type="button"
@@ -652,6 +670,28 @@ export default function LibraryTrackList({
           </div>
         ) : playlist.length > 0 && shownRows.length === 0 ? (
           <p className="mcol-status">Nothing matches “{filter.trim()}”</p>
+        ) : playlist.length === 0 && selectedPlaylist?.peer_source_id ? (
+          <div className="empty-state">
+            <div className="empty-icon">
+              <BiSync
+                className={
+                  devicePeer?.sync_state === "syncing"
+                    ? "playlist-sync-spin"
+                    : ""
+                }
+              />
+            </div>
+            <h2>
+              {devicePeer?.sync_state === "syncing"
+                ? "Syncing shared songs…"
+                : devicePeer?.sync_error
+                  ? "Sync interrupted"
+                  : "No shared songs yet"}
+            </h2>
+            <p>
+              Open Devices to check this Wave’s connection and shared library.
+            </p>
+          </div>
         ) : playlist.length === 0 ? (
           <div className="empty-state">
             <div className="empty-icon">

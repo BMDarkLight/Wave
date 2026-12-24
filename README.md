@@ -154,6 +154,16 @@ upgrade the permission.
 30-second previews aren't files Wave can rewrite, so the option doesn't appear
 for them.
 
+### Organize library
+
+Enable **Settings → Library → Organize library** to unlock the organizer in
+Library. Pick songs, albums, artists or playlists, then choose **Edit tags** for
+a batch change. With Outside Sourcing enabled, **Find release** searches
+MusicBrainz for each selected title and artist. Switch between songs to review
+the release, recording and proposed tags. Only reviewed changes are saved.
+Local files and downloads receive file tags. Wave remembers server corrections
+locally and continues syncing every field you left alone.
+
 ### Three-tier search
 
 Search widens only as far as it has to, and never touches the network on its own:
@@ -207,6 +217,14 @@ Other places your music can live:
 
 The tracks join your library, albums, artists and search, marked with a small
 cloud.
+
+**Bluetooth.** Pair the systems and connect Bluetooth PAN or tethering.
+Open **Devices → Bluetooth**, enter the other Wave’s Bluetooth IP and port
+and pair the Waves. Shared libraries and **Play there** work in either
+direction across the PAN. **Host audio** lets you select the Wave playback
+output. Windows can receive system Bluetooth media through AudioPlaybackConnection.
+Linux can route a Bluetooth media input to a chosen output using pactl and
+PipeWire or PulseAudio. On macOS and Android, use Wave playback over PAN.
 
 **Wave devices.** With Outside Sourcing on, Wave looks for other copies of
 Wave on your network whenever it runs, and says when it finds one. Choose

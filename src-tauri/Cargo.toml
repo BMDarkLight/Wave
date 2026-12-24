@@ -107,6 +107,9 @@ windows-sys = { version = "0.60", features = [
 version = "0.44"
 features = [
     "Foundation",
+    "Foundation_Collections",
+    "Devices_Enumeration",
+    "Media_Audio",
     "Media",
     "Storage_Streams",
     "Win32_Foundation",

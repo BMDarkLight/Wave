@@ -13,6 +13,7 @@ import {
   EQ_PRESETS,
   getAnimationsEnabled,
   getAutoLyricsDownload,
+  getLibraryOrganizerEnabled,
   getGlassEffectsEnabled,
   getReduceMotionEnabled,
   getWaveformSeekEnabled,
@@ -22,6 +23,7 @@ import {
   getVolumeNormalizationEnabled,
   setAnimationsEnabled,
   setAutoLyricsDownload,
+  setLibraryOrganizerEnabled,
   setGlassEffectsEnabled,
   setReduceMotionEnabled,
   setWaveformSeekEnabled,
@@ -48,6 +50,7 @@ export function useEqualizerSettings(
   const [gaplessEnabled, setGaplessEnabledState] = useState(true);
   const [volumeNormalizationEnabled, setVolumeNormalizationEnabledState] =
     useState(false);
+  const [organizerEnabled, setOrganizerEnabled] = useState(false);
   const [autoLyricsDownload, setAutoLyricsDownloadState] = useState(true);
   // Off until the saved value arrives, so a launch never starts analysing a
   // track for someone who turned the waveform off.
@@ -101,6 +104,7 @@ export function useEqualizerSettings(
       setVolumeNormalizationEnabledState(volumeNormalization);
       const autoLyrics = await getAutoLyricsDownload();
       setAutoLyricsDownloadState(autoLyrics);
+      setOrganizerEnabled(await getLibraryOrganizerEnabled());
       setWaveformSeekEnabledState(await getWaveformSeekEnabled());
       setGlassEffectsEnabledState(await getGlassEffectsEnabled());
       setAnimationsEnabledState(await getAnimationsEnabled());
@@ -217,6 +221,17 @@ export function useEqualizerSettings(
     }
   };
 
+  const handleOrganizerChange = async (enabled: boolean) => {
+    try {
+      await setLibraryOrganizerEnabled(enabled);
+      setOrganizerEnabled(enabled);
+    } catch (err) {
+      setError(
+        formatInvokeError(err, "Could not save library organizer preference"),
+      );
+    }
+  };
+
   const handleAutoLyricsDownloadChange = async (enabled: boolean) => {
     setAutoLyricsDownloadState(enabled);
     try {
@@ -278,6 +293,8 @@ export function useEqualizerSettings(
     gaplessEnabled,
     volumeNormalizationEnabled,
     autoLyricsDownload,
+    organizerEnabled,
+    handleOrganizerChange,
     waveformSeekEnabled,
     glassEffectsEnabled,
     animationsEnabled,

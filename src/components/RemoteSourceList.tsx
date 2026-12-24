@@ -58,7 +58,9 @@ export default function RemoteSourceList() {
     const load = () => {
       listRemoteSources()
         .then((next) => {
-          if (!cancelled) setSources(next);
+          // A paired Wave is managed and unpaired in Devices. The generic
+          // server removal action cannot describe a two-sided unpair.
+          if (!cancelled) setSources(next.filter((row) => row.kind !== "wave"));
         })
         .catch(() => {});
     };

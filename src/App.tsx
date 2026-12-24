@@ -95,6 +95,8 @@ import {
 import { useEqualizerSettings } from "./hooks/useEqualizerSettings";
 import { useTheme } from "./hooks/useTheme";
 import { useAppUpdate } from "./hooks/useAppUpdate";
+import { useOnlinePlayUpdates } from "./hooks/useOnlinePlayUpdates";
+import OnlinePlayUpdateToast from "./components/OnlinePlayUpdateToast";
 import { useFileDrop } from "./hooks/useFileDrop";
 import { useAppCommands } from "./hooks/useAppCommands";
 import { useWavePeers } from "./hooks/useWavePeers";
@@ -147,6 +149,7 @@ import MashupDialog from "./components/dialogs/MashupDialog";
 import CoupleMarker from "./components/CoupleMarker";
 import { SongCouplingContext } from "./utils/songCoupling";
 import CreatePlaylistDialog from "./components/dialogs/CreatePlaylistDialog";
+import OrganizeLibraryDialog from "./components/dialogs/OrganizeLibraryDialog";
 import EditMetadataDialog from "./components/dialogs/EditMetadataDialog";
 import TrackContextMenu from "./components/TrackContextMenu";
 import TrackMenuButton from "./components/TrackMenuButton";
@@ -182,10 +185,12 @@ import {
   RemoteStatusContext,
   downloadRemoteTrack,
   isOnlineSong,
+  isRemote,
   listenToLibraryChanged,
   listenToRemoteStreamFailed,
   listenToRemoteTrackCached,
 } from "./utils/remote";
+import { organizeTracks } from "./utils/organizer";
 import "./App.css";
 import "./touch-hover.css";
 
@@ -352,6 +357,8 @@ function App() {
     gaplessEnabled,
     volumeNormalizationEnabled,
     autoLyricsDownload,
+    organizerEnabled,
+    handleOrganizerChange,
     waveformSeekEnabled,
     glassEffectsEnabled,
     animationsEnabled,
@@ -378,6 +385,7 @@ function App() {
 
   const { themeMode, handleThemeModeChange } = useTheme(setError);
   const appUpdate = useAppUpdate(setError);
+  const onlinePlayUpdates = useOnlinePlayUpdates(setError);
 
   const {
     showFolderSetup,
@@ -460,6 +468,15 @@ function App() {
   );
   // Tracks currently open in the metadata editor. One from the track menu, a
   // whole album from the album page.
+  const [organizing, setOrganizing] = useState<Track[] | null>(null);
+  const openOrganizer = async () => {
+    if (!libraryPlaylist) return;
+    try {
+      setOrganizing(await getPlaylistTracksById(libraryPlaylist.id));
+    } catch (error) {
+      setError(String(error));
+    }
+  };
   const [editingMetadata, setEditingMetadata] = useState<Track[] | null>(null);
   // Album and artist pages read the library themselves, so they need a nudge
   // once an edit lands.
@@ -1905,11 +1922,8 @@ function App() {
 
   // ── Metadata editing ───────────────────────────────────────────────────────
 
-  const handleSaveMetadata = async (edit: TagEdit) => {
-    const paths = (editingMetadata ?? []).map((track) => track.path);
-    const result = await updateTrackMetadata(paths, edit);
-
-    setEditingMetadata(null);
+  const refreshAfterTags = async (paths: string[]) => {
+    setHomeRefreshKey((count) => count + 1);
     if (selectedPlaylistId) {
       await loadPlaylistTracks(selectedPlaylistId);
     }
@@ -1930,6 +1944,20 @@ function App() {
         }).catch(() => {});
       }
     }
+  };
+
+  const handleSaveMetadata = async (edit: TagEdit) => {
+    const tracks = editingMetadata ?? [];
+    const paths = tracks.map((track) => track.path);
+    // Album and artist pages now include synced server songs. The organizer
+    // command knows to keep their corrections in Wave instead of writing to a
+    // file that isn't on this machine.
+    const result = tracks.some(isRemote)
+      ? await organizeTracks(tracks.map(({ id, path }) => ({ id, path, edit })))
+      : await updateTrackMetadata(paths, edit);
+
+    setEditingMetadata(null);
+    await refreshAfterTags(paths);
 
     // Renaming an album or an artist moves the page you are standing on, so
     // follow it rather than leaving an empty one behind.
@@ -2896,6 +2924,7 @@ function App() {
               }
               devicesOnline={devicesOnline}
               devicesAsking={devicesAsking}
+              onOrganize={organizerEnabled ? openOrganizer : undefined}
               onGoAlbums={goAlbums}
               onGoArtists={goArtists}
               onOpenSettings={handleOpenMobileSettings}
@@ -2923,6 +2952,10 @@ function App() {
               onExportLyrics={handleExportLyrics}
               onImportLyrics={handleImportLyrics}
               autoLyricsDownload={autoLyricsDownload}
+              organizerEnabled={organizerEnabled}
+              onOrganizerChange={(enabled) =>
+                void handleOrganizerChange(enabled)
+              }
               onAutoLyricsDownloadChange={(enabled) =>
                 void handleAutoLyricsDownloadChange(enabled)
               }
@@ -2971,11 +3004,15 @@ function App() {
               onSelectOutputDevice={handleSelectOutputDeviceSettings}
               onResetApp={handleResetApp}
               update={appUpdate}
+              onlinePlayUpdates={onlinePlayUpdates}
               wavePeers={wavePeers.peers}
               onOpenWaveDevices={goDevices}
             />
           ) : (
             <LibraryTrackList
+              devicePeer={wavePeers.peers.find(
+                (p) => p.playlist_id === selectedPlaylistId,
+              )}
               deviceOnline={
                 !!selectedPlaylistId && !!deviceOnline[selectedPlaylistId]
               }
@@ -3008,6 +3045,7 @@ function App() {
               favoritePaths={favoritePaths}
               menuTrackPath={menuTrackPath}
               onPlayPause={handlePlayPause}
+              onOrganize={organizerEnabled ? openOrganizer : undefined}
               onAddFolderAndroid={() => void handleAddFolderAndroid()}
               onOpenAddFromLibrary={() => openAddFromLibrary()}
               onOpenAddTrackMenu={() => {
@@ -3310,6 +3348,7 @@ function App() {
           {deletePlaylistConfirm && (
             <DeletePlaylistDialog
               name={deletePlaylistConfirm.name}
+              device={deletePlaylistConfirm.device}
               onCancel={() => setDeletePlaylistConfirm(null)}
               onConfirm={() => {
                 // On a phone the deleted playlist was the page on screen, so go
@@ -3320,6 +3359,20 @@ function App() {
                   deletePlaylistConfirm.id === selectedPlaylistId;
                 void confirmDeletePlaylist();
                 if (leaving) goLibrary();
+              }}
+            />
+          )}
+
+          {organizerEnabled && organizing && libraryPlaylist && (
+            <OrganizeLibraryDialog
+              tracks={organizing}
+              playlists={playlists}
+              libraryId={libraryPlaylist.id}
+              online={sourceSettings.remote_sources_enabled}
+              onClose={() => setOrganizing(null)}
+              onUpdated={async (paths) => {
+                setBrowseRefresh((count) => count + 1);
+                await refreshAfterTags(paths);
               }}
             />
           )}
@@ -3511,6 +3564,10 @@ function App() {
               onExportLyrics={handleExportLyrics}
               onImportLyrics={handleImportLyrics}
               autoLyricsDownload={autoLyricsDownload}
+              organizerEnabled={organizerEnabled}
+              onOrganizerChange={(enabled) =>
+                void handleOrganizerChange(enabled)
+              }
               onAutoLyricsDownloadChange={(enabled) =>
                 void handleAutoLyricsDownloadChange(enabled)
               }
@@ -3559,6 +3616,7 @@ function App() {
               onSelectOutputDevice={handleSelectOutputDeviceSettings}
               onResetApp={handleResetApp}
               update={appUpdate}
+              onlinePlayUpdates={onlinePlayUpdates}
               wavePeers={wavePeers.peers}
               onOpenWaveDevices={() => {
                 handleCloseMobileSettings();
@@ -3669,6 +3727,7 @@ function App() {
             isLoading={isLoading}
           />
           <UpdateToast update={appUpdate} />
+          <OnlinePlayUpdateToast updates={onlinePlayUpdates} />
           <PeerPrompts
             prompt={wavePeers.current}
             onSettled={wavePeers.settle}

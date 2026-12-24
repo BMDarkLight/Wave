@@ -21,6 +21,7 @@ mod library;
 mod listen;
 pub mod lyrics;
 mod metadata;
+mod organizer;
 mod os_media;
 mod path_validation;
 mod peers;
@@ -98,7 +99,7 @@ pub fn run() {
             // newer one once a day, off the startup path.
             sources::youtube::router::init(app.handle());
             if settings.online_play_enabled {
-                sources::youtube::commands::refresh_in_background(app.handle());
+                sources::youtube::commands::check_updates_in_background(app.handle());
             }
 
             // Defer audio device creation until first playback command. Opening
@@ -459,6 +460,8 @@ pub fn run() {
             commands::online_album,
             commands::online_track_refs,
             sources::youtube::commands::online_play_install,
+            sources::youtube::commands::online_play_update,
+            sources::youtube::commands::online_play_check_updates,
             sources::youtube::commands::online_play_remove,
             commands::set_source_settings,
             commands::add_track_to_playlist_by_id,
@@ -478,6 +481,9 @@ pub fn run() {
             commands::get_track_details,
             commands::get_track_full_cover,
             commands::update_track_metadata,
+            commands::organize_tracks,
+            organizer::search_releases,
+            organizer::release_tracks,
             commands::read_cover_preview,
             commands::check_metadata_write_access,
             commands::add_to_queue,
@@ -506,6 +512,8 @@ pub fn run() {
             commands::set_volume_normalization_enabled,
             commands::get_auto_lyrics_download,
             commands::set_auto_lyrics_download,
+            commands::get_library_organizer_enabled,
+            commands::set_library_organizer_enabled,
             commands::get_waveform_seek_enabled,
             commands::set_waveform_seek_enabled,
             commands::get_song_coupling,
@@ -543,6 +551,9 @@ pub fn run() {
             #[cfg(not(target_os = "android"))]
             commands::close_mini_player,
             peers::commands::list_wave_peers,
+            peers::commands::sync_wave_peer,
+            peers::bluetooth::bluetooth_info,
+            peers::bluetooth::bluetooth_receiver,
             peers::commands::connect_wave_peer,
             peers::commands::answer_wave_request,
             peers::commands::set_wave_share,
@@ -621,6 +632,7 @@ pub fn run() {
             // Say goodbye on the network, so players drop the shared library
             // now rather than when its announcement runs out.
             if let tauri::RunEvent::Exit = _event {
+                let _ = peers::bluetooth::stop();
                 #[cfg(not(target_os = "android"))]
                 open_files::stop_listening();
                 // On Android the window can go while the process stays to

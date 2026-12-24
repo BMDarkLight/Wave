@@ -168,9 +168,9 @@ fn find_row_to_update(
                     source_state = 'downloaded'
              FROM tracks
              WHERE remote_source_id = ?1
-               AND lower(trim(artist)) = lower(trim(?2))
-               AND lower(trim(album)) = lower(trim(?3))
-               AND lower(trim(title)) = lower(trim(?4))
+               AND lower(trim(coalesce(json_extract(remote_tag_originals, '$.artist'), artist))) = lower(trim(?2))
+               AND lower(trim(coalesce(json_extract(remote_tag_originals, '$.album'), album))) = lower(trim(?3))
+               AND lower(trim(coalesce(json_extract(remote_tag_originals, '$.title'), title))) = lower(trim(?4))
              ORDER BY remote_missing DESC, id",
         )
         .map_err(sql_error("prepare remote re-match"))?;
@@ -239,17 +239,21 @@ fn upsert_one(
             "UPDATE tracks SET
                 path = CASE WHEN source_state = 'downloaded' THEN path ELSE ?2 END,
                 name = CASE WHEN source_state = 'downloaded' THEN name ELSE ?3 END,
-                title = CASE WHEN source_state = 'downloaded' THEN title ELSE ?4 END,
-                artist = CASE WHEN source_state = 'downloaded' THEN artist ELSE ?5 END,
-                album = CASE WHEN source_state = 'downloaded' THEN album ELSE ?6 END,
-                album_artist = CASE WHEN source_state = 'downloaded'
+                title = CASE WHEN source_state = 'downloaded' OR json_type(remote_tag_originals, '$.title') IS NOT NULL THEN title ELSE ?4 END,
+                artist = CASE WHEN source_state = 'downloaded' OR json_type(remote_tag_originals, '$.artist') IS NOT NULL THEN artist ELSE ?5 END,
+                album = CASE WHEN source_state = 'downloaded' OR json_type(remote_tag_originals, '$.album') IS NOT NULL THEN album ELSE ?6 END,
+                album_artist = CASE WHEN source_state = 'downloaded' OR json_type(remote_tag_originals, '$.album_artist') IS NOT NULL
                                     THEN album_artist ELSE ?7 END,
-                genre = CASE WHEN source_state = 'downloaded' THEN genre ELSE ?8 END,
-                year = CASE WHEN source_state = 'downloaded' THEN year ELSE ?9 END,
-                track_number = CASE WHEN source_state = 'downloaded'
+                genre = CASE WHEN source_state = 'downloaded' OR json_type(remote_tag_originals, '$.genre') IS NOT NULL THEN genre ELSE ?8 END,
+                year = CASE WHEN source_state = 'downloaded' OR json_type(remote_tag_originals, '$.year') IS NOT NULL THEN year ELSE ?9 END,
+                track_number = CASE WHEN source_state = 'downloaded' OR json_type(remote_tag_originals, '$.track_number') IS NOT NULL
                                     THEN track_number ELSE ?10 END,
-                disc_number = CASE WHEN source_state = 'downloaded'
+                disc_number = CASE WHEN source_state = 'downloaded' OR json_type(remote_tag_originals, '$.disc_number') IS NOT NULL
                                    THEN disc_number ELSE ?11 END,
+                remote_tag_originals = CASE WHEN remote_tag_originals IS NOT NULL THEN
+                    json_replace(remote_tag_originals, '$.title', ?4, '$.artist', ?5,
+                        '$.album', ?6, '$.album_artist', ?7, '$.genre', ?8, '$.year', ?9,
+                        '$.track_number', ?10, '$.disc_number', ?11) END,
                 format = CASE WHEN source_state = 'downloaded' THEN format ELSE ?12 END,
                 duration_seconds = CASE WHEN source_state = 'downloaded' OR ?13 IS NULL
                                         THEN duration_seconds ELSE ?13 END,
@@ -384,8 +388,6 @@ struct Candidate {
     fingerprint: Option<String>,
     /// From a source that can't be reached right now.
     offline: bool,
-    /// A paired Wave's song whose cover has not arrived yet.
-    waiting_for_art: bool,
 }
 
 impl Library {
@@ -506,6 +508,15 @@ impl Library {
         let tx = connection
             .transaction()
             .map_err(sql_error("begin remote page"))?;
+        // A device can be unpaired while a catalog request is in flight.
+        if provider == "wave" {
+            tx.query_row(
+                "SELECT 1 FROM remote_sources WHERE id = ?1",
+                [&walk.source_id],
+                |_| Ok(()),
+            )
+            .map_err(sql_error("device removed during sync"))?;
+        }
         let mut revived = 0;
         let mut rekeyed = Vec::new();
         for meta in page {
@@ -699,6 +710,20 @@ impl Library {
                 .map(|remote_id| RemoteUri::new(source_id, &remote_id))
                 .collect::<Vec<_>>()
         };
+        // Unpairing revokes the streamed copies everywhere, including
+        // favourites and custom playlists. Downloads have their own files.
+        tx.execute(
+            "DELETE FROM playlist_tracks WHERE track_id IN
+                (SELECT id FROM tracks WHERE remote_source_id = ?1 AND source_state = 'remote')
+             AND EXISTS (SELECT 1 FROM remote_sources WHERE id = ?1 AND kind = 'wave')",
+            [source_id],
+        )
+        .map_err(sql_error("remove shared songs from playlists"))?;
+        tx.execute(
+            "DELETE FROM playlists WHERE peer_source_id = ?1",
+            [source_id],
+        )
+        .map_err(sql_error("remove paired playlist"))?;
         tx.execute(
             "DELETE FROM tracks_fts WHERE track_id IN
                 (SELECT id FROM tracks
@@ -755,10 +780,7 @@ impl Library {
             // Copies of one song share a key and, where known, a fingerprint;
             // two recordings under one name are two songs.
             let mut best: HashMap<(&SongKey, Option<&String>), &Candidate> = HashMap::new();
-            for candidate in candidates
-                .iter()
-                .filter(|c| !c.missing && !c.offline && !c.waiting_for_art)
-            {
+            for candidate in candidates.iter().filter(|c| !c.missing && !c.offline) {
                 if local.has(candidate) {
                     continue;
                 }
@@ -1016,9 +1038,7 @@ fn remote_candidates(tx: &Transaction<'_>) -> Result<Vec<Candidate>, String> {
                     t.cache_state, t.remote_missing, t.remote_visible,
                     COALESCE(rs.created_at, 9223372036854775807),
                     COALESCE(rs.rowid, 9223372036854775807),
-                    t.audio_fingerprint, t.remote_source_id,
-                    rs.kind = 'wave' AND t.remote_art_ref IS NOT NULL
-                        AND t.album_art_id IS NULL
+                    t.audio_fingerprint, t.remote_source_id
              FROM tracks t
              LEFT JOIN remote_sources rs ON rs.id = t.remote_source_id
              WHERE t.source_state = 'remote' AND t.remote_source_id IS NOT 'search'",
@@ -1046,7 +1066,6 @@ fn remote_candidates(tx: &Transaction<'_>) -> Result<Vec<Candidate>, String> {
                 source_order: row.get(8)?,
                 fingerprint: row.get(9)?,
                 offline: source.is_some_and(|s| offline.contains(&s)),
-                waiting_for_art: row.get::<_, Option<bool>>(11)?.unwrap_or(false),
             })
         })
         .map_err(sql_error("query visibility"))?
@@ -1317,7 +1336,7 @@ mod tests {
     }
 
     #[test]
-    fn a_wave_song_waits_for_its_cover() {
+    fn a_wave_song_is_playable_while_its_cover_downloads() {
         let library = test_library();
         let source = wave_source(&library);
         let with_art = RemoteTrackMeta {
@@ -1326,7 +1345,7 @@ mod tests {
         };
         walk(&library, &source, &[with_art]);
         library.recompute_remote_visibility(true).unwrap();
-        assert!(library_titles(&library).is_empty());
+        assert_eq!(library_titles(&library), ["Covered"]);
         library
             .write_connection()
             .execute(
@@ -2204,6 +2223,37 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap()
+    }
+
+    #[test]
+    fn wave_overrides_survive_refresh_and_rekey_while_other_fields_still_sync() {
+        let library = test_library();
+        let source = library
+            .insert_remote_source("plex", "s1", "s1", "{}")
+            .unwrap();
+        let mut song = meta("1", "Song", "Band", "Album", 100.0);
+        walk(&library, &source, &[song.clone()]);
+        library.recompute_remote_visibility(true).unwrap();
+        let path = remote_path(&library, &source, "1");
+        let edit = crate::tag_edit::ResolvedEdit {
+            title: Some("Corrected".into()),
+            year: Some(crate::tag_edit::Change::Clear),
+            ..Default::default()
+        };
+        let row = library.edit_remote_tags(&path, &edit).unwrap();
+        song.title = "New server title".into();
+        song.genre = Some("Jazz".into());
+        walk(&library, &source, &[song.clone()]);
+        song.remote_id = "2".into();
+        walk(&library, &source, &[song]);
+        library.recompute_remote_visibility(true).unwrap();
+        let tracks = library.get_default_playlist_tracks().unwrap();
+        assert_eq!(tracks.len(), 1);
+        assert_eq!(tracks[0].id, row.id);
+        assert_eq!(tracks[0].title, "Corrected");
+        assert_eq!(tracks[0].year, None);
+        assert_eq!(tracks[0].genre.as_deref(), Some("Jazz"));
+        assert!(library.edit_remote_tags(&path, &edit).is_err());
     }
 
     #[test]

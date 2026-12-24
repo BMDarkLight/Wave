@@ -12,6 +12,10 @@ import { useState } from "react";
 import {
   BiChevronLeft,
   BiDevices,
+  BiBluetooth,
+  BiSpeaker,
+  BiChevronDown,
+  BiLibrary,
   BiLink,
   BiPlayCircle,
   BiRefresh,
@@ -23,11 +27,15 @@ import {
   connectWaveAddress,
   connectWavePeer,
   forgetWavePeer,
+  syncWavePeer,
   setWaveShare,
   type PeerEvent,
   type WavePeer,
 } from "../utils/peers";
 import { formatInvokeError } from "../utils/errors";
+import DeletePlaylistDialog from "./dialogs/DeletePlaylistDialog";
+import BluetoothDevices from "./BluetoothDevices";
+import DeviceSync from "./DeviceSync";
 import LibrarySharingRow from "./LibrarySharingRow";
 
 function shareLine(peer: WavePeer): string {
@@ -76,6 +84,9 @@ export default function WaveDevicesPage({
   /** Back to the Library tab. Only shown on the phone layout. */
   onBack: () => void;
 }) {
+  const [mode, setMode] = useState<"wifi" | "bluetooth" | "host">("wifi");
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [unpair, setUnpair] = useState<WavePeer | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
   const on = sourceSettings.remote_sources_enabled;
@@ -117,7 +128,7 @@ export default function WaveDevicesPage({
             <BiChevronLeft />
           </button>
           <h1>Devices</h1>
-          {on && (
+          {on && mode !== "host" && (
             <div className="hero-actions">
               <button
                 className={`btn-secondary wdev-search${searching ? " searching" : ""}`}
@@ -134,10 +145,45 @@ export default function WaveDevicesPage({
             </div>
           )}
         </div>
-        <p>Share music and play on your other Waves on this network.</p>
+        <p>Share songs, choose a player or receive audio here.</p>
       </div>
 
       <section className="wdev-body">
+        <div
+          className="device-modes"
+          role="group"
+          aria-label="Device connection"
+        >
+          {(
+            [
+              ["wifi", BiWifi, "Wi-Fi"],
+              ["bluetooth", BiBluetooth, "Bluetooth"],
+              ["host", BiSpeaker, "Host audio"],
+            ] as const
+          ).map(([id, Icon, label]) => (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={mode === id}
+              onClick={() => {
+                setMode(id);
+                setTyping(false);
+                if (on && id === "wifi") onSearch();
+              }}
+            >
+              <Icon aria-hidden />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+        {mode === "host" && (
+          <BluetoothDevices
+            key="host"
+            mode="host"
+            enabled={on}
+            onChanged={onChanged}
+          />
+        )}
         {!on ? (
           <div className="wdev-card wdev-off">
             <BiDevices className="wdev-off-icon" aria-hidden />
@@ -172,7 +218,7 @@ export default function WaveDevicesPage({
                       <button
                         className="btn-primary btn-sm"
                         type="button"
-                        disabled={busy === peer.id}
+                        disabled={busy !== null}
                         onClick={() =>
                           void run(
                             peer.id,
@@ -189,7 +235,7 @@ export default function WaveDevicesPage({
                       <button
                         className="btn-ghost btn-sm"
                         type="button"
-                        disabled={busy === peer.id}
+                        disabled={busy !== null}
                         onClick={() => onChoose(peer, true)}
                       >
                         Choose…
@@ -197,7 +243,7 @@ export default function WaveDevicesPage({
                       <button
                         className="btn-ghost btn-sm"
                         type="button"
-                        disabled={busy === peer.id}
+                        disabled={busy !== null}
                         onClick={() =>
                           void run(
                             peer.id,
@@ -217,13 +263,13 @@ export default function WaveDevicesPage({
               </>
             )}
 
-            {paired.length > 0 && (
+            {mode !== "host" && paired.length > 0 && (
               <>
-                <h2 className="wdev-section">Paired</h2>
+                <h2 className="wdev-section">Paired · {paired.length}</h2>
                 {paired.map((peer) => {
                   const here = castDeviceId === peer.id;
                   return (
-                    <div key={peer.id} className="wdev-card">
+                    <div key={peer.id} className="wdev-card paired-wave">
                       <DeviceHead
                         peer={peer}
                         hint={`${peer.online ? "Available" : "Offline"} · ${shareLine(peer)}`}
@@ -235,6 +281,18 @@ export default function WaveDevicesPage({
                               : null
                         }
                       />
+                      <button
+                        type="button"
+                        className="device-options"
+                        aria-label={"Manage " + peer.name}
+                        aria-expanded={expanded === peer.id}
+                        onClick={() =>
+                          setExpanded(expanded === peer.id ? null : peer.id)
+                        }
+                      >
+                        <BiChevronDown aria-hidden />
+                      </button>
+                      <DeviceSync peer={peer} />
                       <div className="wdev-actions">
                         {peer.online && (
                           <button
@@ -247,6 +305,27 @@ export default function WaveDevicesPage({
                             {here ? "Playing there" : "Play there"}
                           </button>
                         )}
+                        <button
+                          className="btn-ghost btn-sm"
+                          type="button"
+                          disabled={
+                            busy !== null || peer.sync_state === "syncing"
+                          }
+                          onClick={() =>
+                            void run(
+                              peer.id,
+                              () => syncWavePeer(peer.id),
+                              "Could not sync this Wave",
+                            )
+                          }
+                        >
+                          <BiRefresh aria-hidden />{" "}
+                          {busy === peer.id
+                            ? "Connecting…"
+                            : peer.online
+                              ? "Sync now"
+                              : "Reconnect"}
+                        </button>
                         {peer.playlist_id && (
                           <button
                             className="btn-ghost btn-sm"
@@ -255,150 +334,170 @@ export default function WaveDevicesPage({
                               onOpenPlaylist(peer.playlist_id as string)
                             }
                           >
-                            Its songs
+                            <BiLibrary aria-hidden /> Shared songs
                           </button>
                         )}
-                        <button
-                          className="btn-ghost btn-sm"
-                          type="button"
-                          disabled={busy === peer.id}
-                          onClick={() => onChoose(peer, false)}
-                        >
-                          Choose what it sees
-                        </button>
-                        {peer.share !== "everything" && (
+                      </div>
+                      {expanded === peer.id && (
+                        <div className="wdev-actions peer-options">
+                          <small className="wdev-hint">
+                            {peer.address.replace(/^http:\/\//, "")}
+                          </small>
                           <button
                             className="btn-ghost btn-sm"
                             type="button"
-                            disabled={busy === peer.id}
-                            onClick={() =>
-                              void run(
-                                peer.id,
-                                () =>
-                                  setWaveShare(peer.id, { kind: "everything" }),
-                                `Couldn't change what ${peer.name} sees`,
-                              )
-                            }
+                            disabled={busy !== null}
+                            onClick={() => onChoose(peer, false)}
                           >
-                            Share all
+                            Choose what it sees
                           </button>
-                        )}
-                        <button
-                          className="btn-ghost btn-sm wave-device-forget"
-                          type="button"
-                          disabled={busy === peer.id}
-                          onClick={() =>
-                            void run(
-                              peer.id,
-                              () => forgetWavePeer(peer.id),
-                              `Couldn't forget ${peer.name}`,
-                            )
-                          }
-                        >
-                          Forget
-                        </button>
-                      </div>
+                          {peer.share !== "everything" && (
+                            <button
+                              className="btn-ghost btn-sm"
+                              type="button"
+                              disabled={busy !== null}
+                              onClick={() =>
+                                void run(
+                                  peer.id,
+                                  () =>
+                                    setWaveShare(peer.id, {
+                                      kind: "everything",
+                                    }),
+                                  `Couldn't change what ${peer.name} sees`,
+                                )
+                              }
+                            >
+                              Share all
+                            </button>
+                          )}
+                          <button
+                            className="btn-ghost btn-sm wave-device-forget"
+                            type="button"
+                            disabled={busy !== null}
+                            onClick={() => setUnpair(peer)}
+                          >
+                            Unpair
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
               </>
             )}
 
-            <div className="wdev-section-row">
-              <h2 className="wdev-section">On this network</h2>
-              {!typing && (
-                <button
-                  className="btn-ghost btn-sm wdev-address-open"
-                  type="button"
-                  onClick={() => setTyping(true)}
-                >
-                  <BiLink aria-hidden /> Enter address
-                </button>
-              )}
-            </div>
-            {typing && (
-              <AddressForm
-                onConnected={() => {
-                  setTyping(false);
-                  onChanged();
-                }}
-                onCancel={() => setTyping(false)}
-              />
-            )}
-            {nearby.map((peer) => (
-              <div key={peer.id} className="wdev-card">
-                <DeviceHead
-                  peer={peer}
-                  hint={
-                    peer.asked ? "Waiting for it to answer…" : "Not paired yet"
-                  }
-                />
-                {!peer.asked && (
-                  <div className="wdev-actions">
+            {mode !== "host" && (
+              <>
+                <div className="wdev-section-row">
+                  <h2 className="wdev-section">
+                    {mode === "bluetooth" ? "Bluetooth network" : "Nearby"}
+                  </h2>
+                  {mode === "wifi" && (
                     <button
-                      className="btn-primary btn-sm"
+                      className="btn-ghost btn-sm wdev-address-open"
                       type="button"
-                      disabled={busy === peer.id}
-                      onClick={() =>
-                        void run(
-                          peer.id,
-                          () => connectWavePeer(peer.id),
-                          `Couldn't reach ${peer.name}`,
-                        )
-                      }
+                      onClick={() => setTyping(!typing)}
                     >
-                      Share libraries
+                      <BiLink aria-hidden />{" "}
+                      {typing ? "Close" : "Enter address"}
                     </button>
-                  </div>
-                )}
-              </div>
-            ))}
-            {searching ? (
-              <div className="wdev-searching" role="status">
-                <span className="import-spinner" aria-hidden />
-                Looking for other Waves…
-              </div>
-            ) : (
-              nearby.length === 0 && (
-                <div className="wdev-card wdev-tips">
-                  <BiWifi className="wdev-tips-icon" aria-hidden />
-                  <div>
-                    <p className="wdev-tips-title">
-                      {paired.length > 0
-                        ? "No other Waves nearby"
-                        : "No other Waves found yet"}
-                    </p>
-                    <ul>
-                      <li>
-                        Open Wave on the other device and turn on Outside
-                        Sourcing there too.
-                      </li>
-                      <li>Keep both on the same Wi-Fi or hotspot.</li>
-                      <li>
-                        A VPN or a guest network can keep devices from seeing
-                        each other.
-                      </li>
-                      <li>
-                        Or use Enter address with the address shown under This
-                        device on the other Wave.
-                      </li>
-                    </ul>
-                  </div>
+                  )}
                 </div>
-              )
+                {typing && mode === "wifi" && (
+                  <AddressForm
+                    onConnected={() => {
+                      setTyping(false);
+                      onChanged();
+                    }}
+                    onCancel={() => setTyping(false)}
+                  />
+                )}
+                {nearby.map((peer) => (
+                  <div key={peer.id} className="wdev-card">
+                    <DeviceHead
+                      peer={peer}
+                      hint={
+                        peer.asked
+                          ? "Waiting for it to answer…"
+                          : "Not paired yet"
+                      }
+                    />
+                    {!peer.asking && (
+                      <div className="wdev-actions">
+                        <button
+                          className="btn-primary btn-sm"
+                          type="button"
+                          disabled={busy !== null}
+                          onClick={() =>
+                            void run(
+                              peer.id,
+                              () => connectWavePeer(peer.id),
+                              `Couldn't reach ${peer.name}`,
+                            )
+                          }
+                        >
+                          {peer.asked ? "Retry pairing" : "Share libraries"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {searching ? (
+                  <div className="wdev-searching" role="status">
+                    <span className="import-spinner" aria-hidden /> Looking for
+                    Waves…
+                  </div>
+                ) : (
+                  !nearby.length &&
+                  !typing && (
+                    <p className="wdev-hint device-empty">
+                      {mode === "bluetooth"
+                        ? "Connect using the other Wave’s Bluetooth network address below."
+                        : "Open Wave on both devices and enable Outside Sourcing. Use Enter address if discovery is blocked."}
+                    </p>
+                  )
+                )}
+              </>
             )}
-
-            <h2 className="wdev-section">This device</h2>
-            <div className="wdev-card wdev-self">
-              <LibrarySharingRow
-                sourceSettings={sourceSettings}
-                onSourceSettingsChange={onSourceSettingsChange}
-                idPrefix="wdev-"
+            {mode === "bluetooth" && (
+              <BluetoothDevices
+                key="bluetooth"
+                mode="bluetooth"
+                enabled={on}
+                onChanged={onChanged}
               />
-            </div>
+            )}
+            {mode !== "bluetooth" && (
+              <>
+                <h2 className="wdev-section">This device</h2>
+                <div className="wdev-card wdev-self">
+                  <LibrarySharingRow
+                    sourceSettings={sourceSettings}
+                    onSourceSettingsChange={onSourceSettingsChange}
+                    idPrefix="wdev-"
+                  />
+                </div>
+              </>
+            )}
           </>
         )}
       </section>
+      {unpair && (
+        <DeletePlaylistDialog
+          device
+          name={unpair.name}
+          onCancel={() => setUnpair(null)}
+          onConfirm={() => {
+            const peer = unpair;
+            setUnpair(null);
+            void run(
+              peer.id,
+              () => forgetWavePeer(peer.id),
+              "Could not unpair " + peer.name,
+            );
+          }}
+        />
+      )}
     </main>
   );
 }

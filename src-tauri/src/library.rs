@@ -66,7 +66,7 @@ pub(crate) const TRACK_FROM: &str = "tracks t LEFT JOIN album_art aa ON aa.id = 
 pub(crate) const LIBRARY_TRACK_FROM: &str =
     "library_tracks t LEFT JOIN album_art aa ON aa.id = t.album_art_id";
 
-/// Browse/aggregate FROM clause for on-disk music only. Paired Waves' songs
+/// Browse/aggregate FROM clause for files and synced server catalogs. Paired Waves' songs
 /// remain in `library_tracks` (and in their device playlists) so they can be
 /// played and searched, but must not create artist/album pages for music that
 /// isn't on this machine. Kept downloads have a local path and do count.
@@ -445,6 +445,9 @@ impl Library {
         // kind and the id on that server; `remote_source_id` names which
         // configured server, so two servers may reuse one id.
         ensure_track_column(&connection, "remote_source_id", "TEXT")?;
+        // For each field edited in Wave keep the last server value, including
+        // explicit nulls. Absent keys continue to follow the server.
+        ensure_track_column(&connection, "remote_tag_originals", "TEXT")?;
         ensure_track_column(&connection, "remote_visible", "INTEGER NOT NULL DEFAULT 0")?;
         ensure_track_column(&connection, "remote_missing", "INTEGER NOT NULL DEFAULT 0")?;
         ensure_track_column(&connection, "cache_state", "TEXT")?;
@@ -2482,11 +2485,37 @@ impl Library {
     /// and artwork all survive a change of title.
     pub fn update_track_tags(&self, path: &str, edit: &ResolvedEdit) -> Result<Track, String> {
         crate::remote::ensure_editable(path)?;
+        self.apply_tag_changes(path, edit, false)
+    }
+
+    /// Wave-only overrides for catalog tracks. Never pass a URI to the file tagger.
+    pub(crate) fn edit_remote_tags(
+        &self,
+        path: &str,
+        edit: &ResolvedEdit,
+    ) -> Result<Track, String> {
+        let uri = crate::remote::uri::RemoteUri::parse(path).ok_or("Invalid remote path")?;
+        if uri.source_id == crate::remote::search::SEARCH_SOURCE || edit.cover.is_some() {
+            return Err("Only text tags on synced library songs can be overridden".into());
+        }
+        self.apply_tag_changes(path, edit, true)
+    }
+
+    fn apply_tag_changes(
+        &self,
+        path: &str,
+        edit: &ResolvedEdit,
+        remote: bool,
+    ) -> Result<Track, String> {
         let mut assignments: Vec<String> = Vec::new();
         let mut values: Vec<Value> = Vec::new();
+        let mut originals = Vec::new();
 
         {
             let mut set = |column: &str, value: Value| {
+                if remote {
+                    originals.push(format!("'$.{column}', {column}"));
+                }
                 values.push(value);
                 assignments.push(format!("{column} = ?{}", values.len()));
             };
@@ -2519,7 +2548,7 @@ impl Library {
             // Writing tags changes the file's size and timestamp. Record them
             // now so a later folder sync doesn't read the edit as someone
             // rewriting the file behind Wave's back.
-            if let Ok(file) = std::fs::metadata(path) {
+            if let Some(file) = (!remote).then(|| std::fs::metadata(path).ok()).flatten() {
                 set("file_size", Value::Integer(file.len() as i64));
                 let modified = file
                     .modified()
@@ -2533,15 +2562,27 @@ impl Library {
 
         let connection = self.write_connection();
         if !assignments.is_empty() {
+            if remote {
+                assignments.push(format!(
+                    "remote_tag_originals = json_insert(coalesce(remote_tag_originals, '{{}}'), {})",
+                    originals.join(", ")
+                ));
+            }
             values.push(Value::Text(path.to_string()));
-            let sql = format!(
+            let mut sql = format!(
                 "UPDATE tracks SET {} WHERE path = ?{}",
                 assignments.join(", "),
                 values.len()
             );
-            connection
+            if remote {
+                sql.push_str(" AND source_state = 'remote' AND remote_visible = 1 AND remote_missing = 0 AND remote_source_id IS NOT 'search'");
+            }
+            let changed = connection
                 .execute(&sql, rusqlite::params_from_iter(values.iter()))
                 .map_err(|e| format!("Failed to update track tags: {e}"))?;
+            if changed == 0 {
+                return Err("Track is no longer available in the library".into());
+            }
         }
 
         let track = connection
@@ -4215,10 +4256,10 @@ fn ensure_library_tracks_view(connection: &Connection) -> rusqlite::Result<()> {
 }
 
 /// Definition of the `local_library_tracks` view, exactly as SQLite stores it.
-/// Only files Wave owns; a row that still lives on a paired Wave stays out of
+/// Includes visible server catalogs. A row that still lives on a paired Wave stays out of
 /// local artist/album browsing even while it is visible in the library list.
 const LOCAL_LIBRARY_TRACKS_VIEW_SQL: &str = "CREATE VIEW local_library_tracks AS \
-     SELECT * FROM tracks WHERE source_state IS NULL OR source_state = 'downloaded'";
+     SELECT * FROM library_tracks WHERE source_state IS NOT 'remote' OR source_provider IS NOT 'wave'";
 
 /// Same guarded create/recreate as [`ensure_library_tracks_view`].
 fn ensure_local_library_tracks_view(connection: &Connection) -> rusqlite::Result<()> {
@@ -8393,13 +8434,18 @@ mod tests {
                                  modified_at, indexed_at, source_provider, source_id,
                                  source_state, remote_source_id, remote_visible)
              VALUES (?1, ?2, 'r.flac', 'Remote Song', 'Remote Artist', 'Remote Album', 'FLAC',
-                     1, 1, 1, 'plex', ?3, 'remote', ?4, ?5)",
+                     1, 1, 1, ?6, ?3, 'remote', ?4, ?5)",
             params![
                 format!("{remote_source_id}-{remote_id}"),
                 format!("wave-remote://{remote_source_id}/{remote_id}"),
                 remote_id,
                 remote_source_id,
                 visible as i64,
+                if remote_source_id == "wave-peer" {
+                    "wave"
+                } else {
+                    "plex"
+                },
             ],
         )
     }
@@ -8485,9 +8531,18 @@ mod tests {
             .unwrap()
             .execute("UPDATE tracks SET remote_visible = 1", [])
             .unwrap();
-        // It now shows in the Library playlist, but a paired Wave's song must
-        // not create an album page for music that isn't on this machine.
-        assert_eq!(listed(&library), (1, 0));
+        assert_eq!(listed(&library), (1, 1));
+        assert_eq!(
+            library.get_tracks_by_artist("Remote Artist").unwrap().len(),
+            1
+        );
+        assert_eq!(
+            library
+                .get_tracks_by_album("Remote Album", None)
+                .unwrap()
+                .len(),
+            1
+        );
     }
 
     #[test]

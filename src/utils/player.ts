@@ -869,6 +869,34 @@ export const installOnlinePlay = (): Promise<OnlinePlayStatus> =>
 export const removeOnlinePlay = (): Promise<OnlinePlayStatus> =>
   safeInvoke<OnlinePlayStatus>("online_play_remove");
 
+/** A newer release of an installed Online play program. */
+export interface OnlinePlayUpdate {
+  tool: "yt-dlp" | "deno";
+  installed: string;
+  latest: string;
+}
+
+export const checkOnlinePlayUpdates = (): Promise<OnlinePlayUpdate[]> =>
+  safeInvoke<OnlinePlayUpdate[]>("online_play_check_updates");
+
+/** Bring yt-dlp and Deno up to date, reporting download progress. */
+export const updateOnlinePlay = (): Promise<OnlinePlayStatus> =>
+  safeInvoke<OnlinePlayStatus>("online_play_update");
+
+export const listenOnlinePlayUpdates = async (
+  onUpdates: (updates: OnlinePlayUpdate[]) => void,
+): Promise<() => void> => {
+  await tauriInitialized;
+  const { listen } = await import("@tauri-apps/api/event");
+  const unlisten = await listen<OnlinePlayUpdate[]>(
+    "online-play-update-available",
+    (e) => onUpdates(e.payload),
+  );
+  return () => {
+    unlisten();
+  };
+};
+
 export const listenOnlinePlayInstallProgress = async (
   onProgress: (progress: OnlinePlayInstallProgress) => void,
 ): Promise<() => void> => {
@@ -1457,6 +1485,14 @@ export const getAutoLyricsDownload = (): Promise<boolean> => {
 
 export const setAutoLyricsDownload = (enabled: boolean): Promise<void> => {
   return safeInvoke("set_auto_lyrics_download", { enabled });
+};
+
+export const getLibraryOrganizerEnabled = (): Promise<boolean> => {
+  return safeInvoke<boolean>("get_library_organizer_enabled");
+};
+
+export const setLibraryOrganizerEnabled = (enabled: boolean): Promise<void> => {
+  return safeInvoke("set_library_organizer_enabled", { enabled });
 };
 
 export const getWaveformSeekEnabled = (): Promise<boolean> => {

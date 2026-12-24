@@ -46,6 +46,9 @@ pub struct AppSettings {
     /// Automatically fetch missing lyrics from the network when a track plays.
     #[serde(default = "default_auto_lyrics_download")]
     pub auto_lyrics_download: bool,
+    /// The organizer can write to files, so it starts hidden.
+    #[serde(default)]
+    pub library_organizer_enabled: bool,
     /// Boost quieter tracks toward the median loudness of played tracks.
     #[serde(default)]
     pub volume_normalization_enabled: bool,
@@ -210,6 +213,7 @@ impl Default for AppSettings {
             folder_setup_dismissed: false,
             gapless_enabled: true,
             auto_lyrics_download: true,
+            library_organizer_enabled: false,
             volume_normalization_enabled: false,
             waveform_seek_enabled: default_waveform_seek_enabled(),
             glass_effects_enabled: default_glass_effects_enabled(),

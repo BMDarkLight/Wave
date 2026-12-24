@@ -14,6 +14,7 @@
 //! device is known by its id, so a new address or name changes nothing.
 
 pub mod api;
+pub mod bluetooth;
 pub mod cast;
 pub mod client;
 pub mod commands;
@@ -114,6 +115,9 @@ pub struct PendingRequest {
 #[derive(Debug, Default)]
 pub struct Registry {
     pub found: HashMap<String, FoundPeer>,
+    /// Prefer the route the user chose over another adapter's broadcast,
+    /// only while that address still answers direct probes.
+    pub preferred: HashMap<String, String>,
     pub pending: HashMap<String, PendingRequest>,
     /// Devices whose "found" popup was turned down this session.
     pub dismissed: HashSet<String>,
@@ -281,6 +285,10 @@ impl api::Host for AppHost {
 
     fn forgotten(&self, peer_id: &str) {
         crate::remote::commands::remove_wave_source(&self.0, peer_id);
+    }
+
+    fn catalog_changed(&self, peer_id: &str) {
+        crate::remote::commands::refresh_wave_catalog(&self.0, peer_id);
     }
 
     fn reachable(&self, peer_id: &str, online: bool) {

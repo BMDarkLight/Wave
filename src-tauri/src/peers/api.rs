@@ -46,6 +46,7 @@ pub trait Host: Send + Sync {
     fn forgotten(&self, peer_id: &str);
     /// A paired device came into reach or went out of it.
     fn reachable(&self, peer_id: &str, online: bool);
+    fn catalog_changed(&self, _peer_id: &str) {}
     /// A paired device wants a song played here.
     fn cast_play(&self, _from: &PeerRecord, _play: CastPlay) -> Result<(), String> {
         Err("This Wave can't be played to".to_string())
@@ -308,6 +309,29 @@ impl PeerService {
                     },
                 ))
             }
+            ("POST", "/wave/route") => Some(match self.authorised(request) {
+                Some(peer) => {
+                    let Some(port) = query_param(request.query, "port")
+                        .and_then(|v| v.parse::<u16>().ok())
+                        .filter(|p| *p != 0)
+                    else {
+                        return Some(json(
+                            "400 Bad Request",
+                            serde_json::json!({"error":"missing port"}),
+                        ));
+                    };
+                    self.prefer_route(&peer.id, &peer.name, &address_of(request.from, port));
+                    json("200 OK", serde_json::json!({}))
+                }
+                None => denied(),
+            }),
+            ("POST", "/wave/catalog-changed") => Some(match self.authorised(request) {
+                Some(peer) => {
+                    self.host.catalog_changed(&peer.id);
+                    json("200 OK", serde_json::json!({}))
+                }
+                None => denied(),
+            }),
             ("POST", "/wave/request") => Some(self.ask(request)),
             ("POST", "/wave/answer") => Some(self.answered(request)),
             ("POST", "/wave/unpair") => Some(self.unpair(request)),
@@ -543,6 +567,7 @@ impl PeerService {
         record.name = answer.name.clone();
         record.address = address_of(request.from, answer.port);
         self.store(&record);
+        self.host.paired(&record);
         self.host.emit(
             "wave-peer-answered",
             serde_json::json!({ "id": answer.id, "name": answer.name }),
@@ -608,7 +633,14 @@ impl PeerService {
             peers.retain(|p| p.id != stored.id);
             peers.push(stored.clone());
         });
-        self.host.paired(&stored);
+    }
+
+    pub fn prefer_route(&self, id: &str, name: &str, address: &str) {
+        self.registry
+            .lock()
+            .preferred
+            .insert(id.into(), address.into());
+        self.sighted(id, name, address);
     }
 
     /// Another Wave answered a hello at `address`. Keeps the found list and
@@ -618,7 +650,17 @@ impl PeerService {
         if id.is_empty() || id == own_id {
             return;
         }
+        if self
+            .registry
+            .lock()
+            .preferred
+            .get(id)
+            .is_some_and(|route| route != address)
+        {
+            return;
+        }
         let paired = self.host.peers().into_iter().find(|p| p.id == id);
+        let moved = paired.as_ref().is_some_and(|peer| peer.address != address);
         if let Some(peer) = &paired {
             if peer.address != address || peer.name != name {
                 let (address, name) = (address.to_string(), name.to_string());
@@ -646,7 +688,7 @@ impl PeerService {
                 && registry.announced.insert(id.to_string());
             (new, announce)
         };
-        if new {
+        if new || moved {
             tracing::info!("Found the Wave \"{name}\" at {address}");
             if paired.is_some() {
                 self.host.reachable(id, true);
@@ -674,6 +716,7 @@ impl PeerService {
                 .collect();
             for id in &stale {
                 registry.found.remove(id);
+                registry.preferred.remove(id);
             }
             stale
         };
@@ -696,6 +739,8 @@ impl PeerService {
         {
             let mut registry = self.registry.lock();
             registry.streaming.remove(id);
+            registry.preferred.remove(id);
+            registry.pending.remove(id);
             registry.cast_grants.remove(id);
         }
         self.host.forgotten(id);
@@ -753,7 +798,18 @@ pub fn answer_to(host: Arc<dyn Host>, record: &PeerRecord, accepted: bool) -> Re
             accepted,
         },
     )
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?;
+    // Only now have both Waves saved the pairing. An earlier catalog
+    // request gets a 403 and would immediately undo the new pairing.
+    if accepted
+        && host
+            .peers()
+            .iter()
+            .any(|p| p.id == record.id && p.secret == record.secret)
+    {
+        host.paired(record);
+    }
+    Ok(())
 }
 
 fn record_from(pending: &PendingRequest, share: ShareScope) -> PeerRecord {
@@ -957,7 +1013,8 @@ mod tests {
             host.peers.lock()[0].share,
             ShareScope::Tracks(vec!["t1".into()])
         );
-        assert_eq!(host.paired.lock().as_slice(), ["phone"]);
+        // The requester has no record yet and would reject a catalog call.
+        assert!(host.paired.lock().is_empty());
         assert!(service.registry.lock().pending.is_empty());
         assert!(service.accept("phone", ShareScope::Everything).is_err());
     }
@@ -1150,6 +1207,42 @@ mod tests {
         service.registry.lock().dismissed.insert("phone".into());
         service.sighted("phone", "Wave on Android", "http://10.0.0.7:50800");
         assert!(!host.events.lock().contains(&"wave-peer-found".to_string()));
+    }
+
+    #[test]
+    fn only_a_paired_wave_can_request_a_route_or_catalog_refresh() {
+        let (host, service) = service();
+        paired_with(&host, ShareScope::Everything);
+        for path in ["/wave/catalog-changed", "/wave/route"] {
+            let bad = call(&service, "POST", path, "port=50800", None, "").unwrap();
+            assert!(matches!(bad, PeerReply::Json("403 Forbidden", _)));
+            let good = call(
+                &service,
+                "POST",
+                path,
+                "port=50800",
+                Some(("phone", SECRET)),
+                "",
+            )
+            .unwrap();
+            assert!(matches!(good, PeerReply::Json("200 OK", _)));
+        }
+        assert_eq!(host.peers()[0].address, address_of(PHONE, 50800));
+    }
+
+    #[test]
+    fn manual_network_is_kept_until_it_stops_answering() {
+        let (host, service) = service();
+        paired_with(&host, ShareScope::Everything);
+        let id = host.peers()[0].id.clone();
+        let pan = "http://192.168.44.1:50800";
+        let wifi = "http://192.168.1.3:50800";
+        service.prefer_route(&id, "Other", pan);
+        service.sighted(&id, "Other", wifi);
+        assert_eq!(host.peers()[0].address, pan);
+        service.expire(std::time::Duration::ZERO);
+        service.sighted(&id, "Other", wifi);
+        assert_eq!(host.peers()[0].address, wifi);
     }
 
     #[test]

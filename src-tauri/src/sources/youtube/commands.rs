@@ -36,6 +36,7 @@ mod desktop {
     use tauri::{AppHandle, Emitter};
 
     use super::super::tools::{self, Progress, Tool, TOOLS_DIR};
+    use super::super::ToolUpdate;
     use super::OnlinePlayStatusDto;
 
     pub const PROGRESS_EVENT: &str = "online-play-install-progress";
@@ -94,15 +95,26 @@ mod desktop {
         result
     }
 
-    pub fn refresh(app: &AppHandle) {
-        // An install in progress fetches the latest anyway.
-        if INSTALLING.swap(true, Ordering::SeqCst) {
+    /// Look for newer builds without touching the installed programs, then
+    /// announce them so the listener can choose when to update.
+    pub fn check(app: &AppHandle) -> Result<Vec<ToolUpdate>, String> {
+        tools::check_updates(&tools_dir(app)?)
+    }
+
+    pub fn check_in_background(app: &AppHandle) {
+        let Ok(dir) = tools_dir(app) else { return };
+        if !tools::needs_check(&dir) {
             return;
         }
-        if let Ok(dir) = tools_dir(app) {
-            tools::refresh_if_stale(&dir);
+        match tools::check_updates(&dir) {
+            Ok(updates) => {
+                tools::touch_checked(&dir);
+                if !updates.is_empty() {
+                    let _ = app.emit(super::UPDATE_AVAILABLE_EVENT, updates);
+                }
+            }
+            Err(e) => tracing::warn!("Online play: could not check for updates: {e}"),
         }
-        INSTALLING.store(false, Ordering::SeqCst);
     }
 
     pub fn remove(app: &AppHandle) -> Result<OnlinePlayStatusDto, String> {
@@ -140,17 +152,20 @@ pub fn tools_installed(app: &AppHandle) -> bool {
     }
 }
 
-/// Update the installed programs on a background thread when a day has passed
-/// since the last check.
-pub fn refresh_in_background(app: &AppHandle) {
+/// Announce available runtime updates on a background thread once a day has
+/// passed since the last check. Nothing is overwritten without the user's say.
+pub fn check_updates_in_background(app: &AppHandle) {
     #[cfg(not(target_os = "android"))]
     {
         let app = app.clone();
-        std::thread::spawn(move || desktop::refresh(&app));
+        std::thread::spawn(move || desktop::check_in_background(&app));
     }
     #[cfg(target_os = "android")]
     let _ = app;
 }
+
+/// Event carrying `Vec<ToolUpdate>` when newer runtimes are available.
+pub const UPDATE_AVAILABLE_EVENT: &str = "online-play-update-available";
 
 #[cfg(target_os = "android")]
 fn android_status() -> OnlinePlayStatusDto {
@@ -196,5 +211,31 @@ pub async fn online_play_remove(app: AppHandle) -> Result<OnlinePlayStatusDto, S
     {
         let _ = app;
         Ok(android_status())
+    }
+}
+
+/// Check GitHub for newer yt-dlp or Deno builds without installing them.
+#[tauri::command]
+pub async fn online_play_check_updates(app: AppHandle) -> Result<Vec<super::ToolUpdate>, String> {
+    #[cfg(not(target_os = "android"))]
+    return crate::commands::blocking(move || desktop::check(&app)).await;
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        Ok(Vec::new())
+    }
+}
+
+/// Bring the installed programs up to date, reporting progress on
+/// `online-play-install-progress`. Safe to call while Online play is on: only
+/// builds whose checksum differs are replaced.
+#[tauri::command]
+pub async fn online_play_update(app: AppHandle) -> Result<OnlinePlayStatusDto, String> {
+    #[cfg(not(target_os = "android"))]
+    return crate::commands::blocking(move || desktop::install(&app)).await;
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        Err("Online play is not available on Android".into())
     }
 }

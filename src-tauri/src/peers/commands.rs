@@ -23,6 +23,7 @@ pub struct WavePeerDto {
     pub id: String,
     pub name: String,
     pub online: bool,
+    pub address: String,
     pub paired: bool,
     /// "everything", "songs" or "nothing": what this side shares with it.
     pub share: String,
@@ -32,6 +33,10 @@ pub struct WavePeerDto {
     /// This side asked and waits for its answer.
     pub asked: bool,
     pub playlist_id: Option<String>,
+    pub sync_state: Option<crate::remote::SourceState>,
+    pub sync_progress: Option<(usize, Option<usize>)>,
+    pub sync_error: Option<String>,
+    pub song_count: i64,
     /// It streamed a song from this Wave in the last few seconds.
     pub playing_from_me: bool,
 }
@@ -100,6 +105,10 @@ pub async fn list_wave_peers(app: AppHandle) -> Result<Vec<WavePeerDto>, String>
             .try_state::<LibraryState>()
             .and_then(|l| l.0.lock().ok().and_then(|l| l.list_playlists(None).ok()))
             .unwrap_or_default();
+        let runtime = crate::remote::RemoteRuntime::global();
+        let sources = runtime
+            .and_then(|rt| rt.with_library(|l| l.list_remote_sources().ok()))
+            .unwrap_or_default();
         let registry = service.registry.lock();
         let mut list: Vec<WavePeerDto> = peers
             .iter()
@@ -110,19 +119,27 @@ pub async fn list_wave_peers(app: AppHandle) -> Result<Vec<WavePeerDto>, String>
                     ShareScope::Tracks(ids) => ("songs", ids.len()),
                     ShareScope::Nothing => ("nothing", 0),
                 };
+                let playlist = playlists
+                    .iter()
+                    .find(|p| p.peer_source_id.as_deref() == Some(source.as_str()));
                 WavePeerDto {
                     id: peer.id.clone(),
                     name: peer.name.clone(),
+                    address: peer.address.clone(),
                     online: registry.found.contains_key(&peer.id),
                     paired: true,
                     share: share.to_string(),
                     share_count,
                     asking: false,
                     asked: false,
-                    playlist_id: playlists
+                    playlist_id: playlist.map(|p| p.id.clone()),
+                    song_count: playlist.map_or(0, |p| p.track_count),
+                    sync_state: runtime.map(|rt| rt.status(&source)),
+                    sync_progress: runtime.and_then(|rt| rt.progress(&source)),
+                    sync_error: sources
                         .iter()
-                        .find(|p| p.peer_source_id.as_deref() == Some(source.as_str()))
-                        .map(|p| p.id.clone()),
+                        .find(|row| row.id == source)
+                        .and_then(|row| row.last_sync_error.clone()),
                     playing_from_me: registry
                         .streaming
                         .get(&peer.id)
@@ -138,6 +155,7 @@ pub async fn list_wave_peers(app: AppHandle) -> Result<Vec<WavePeerDto>, String>
             list.push(WavePeerDto {
                 id: id.clone(),
                 name: found.name.clone(),
+                address: found.address.clone(),
                 online: true,
                 paired: false,
                 share: "nothing".into(),
@@ -145,6 +163,10 @@ pub async fn list_wave_peers(app: AppHandle) -> Result<Vec<WavePeerDto>, String>
                 asking: pending.is_some_and(|p| p.incoming),
                 asked: pending.is_some_and(|p| !p.incoming),
                 playlist_id: None,
+                song_count: 0,
+                sync_state: None,
+                sync_progress: None,
+                sync_error: None,
                 playing_from_me: false,
             });
         }
@@ -170,16 +192,22 @@ pub async fn connect_wave_peer(id: String, app: AppHandle) -> Result<(), String>
         let (own_id, own_name) = service.host().identity();
         let secret = secret();
         service.asked(&id, &found.name, &found.address, &secret);
-        client::ask(
+        if let Err(e) = client::ask(
             &found.address,
             &AskBody {
                 id: own_id,
                 name: own_name,
                 port,
-                secret,
+                secret: secret.clone(),
             },
-        )
-        .map_err(|e| e.to_string())?;
+        ) {
+            service
+                .registry
+                .lock()
+                .pending
+                .retain(|_, request| request.secret != secret);
+            return Err(e.to_string());
+        }
         service
             .host()
             .emit("wave-peers-changed", serde_json::json!({}));
@@ -217,17 +245,17 @@ pub async fn answer_wave_request(
         }
         let scope = scope_from(&app, share)?;
         let record = service.accept(&id, scope)?;
-        client::answer(
-            &record.address,
-            &AnswerBody {
-                id: own_id,
-                name: own_name,
-                port,
-                secret: record.secret.clone(),
-                accepted: true,
-            },
-        )
-        .map_err(|e| e.to_string())?;
+        if let Err(detail) = super::api::answer_to(service.host().clone(), &record, true) {
+            service.host().update_peers(&mut |peers| {
+                peers.retain(|p| p.id != record.id || p.secret != record.secret)
+            });
+            service
+                .host()
+                .emit("wave-peers-changed", serde_json::json!({}));
+            return Err(format!(
+                "Couldn't finish pairing. Send another request. {detail}"
+            ));
+        }
         service
             .host()
             .emit("wave-peers-changed", serde_json::json!({}));
@@ -250,6 +278,15 @@ pub async fn set_wave_share(id: String, share: ShareChoice, app: AppHandle) -> R
         service
             .host()
             .emit("wave-peers-changed", serde_json::json!({}));
+        let (own_id, _) = service.host().identity();
+        let peer = service
+            .host()
+            .peers()
+            .into_iter()
+            .find(|p| p.id == id)
+            .ok_or("Device is no longer paired")?;
+        // Older Waves refresh on reconnect or manual refresh.
+        let _ = client::catalog_changed(&peer, &own_id);
         Ok(())
     })
     .await
@@ -302,9 +339,48 @@ pub async fn connect_wave_address(address: String, app: AppHandle) -> Result<Str
         if hello.id == service.host().identity().0 {
             return Err("That's this Wave's own address".into());
         }
-        service.sighted(&hello.id, &hello.name, &base);
+        let (own_id, _) = service.host().identity();
+        if let Some(mut peer) = service
+            .host()
+            .peers()
+            .into_iter()
+            .find(|peer| peer.id == hello.id)
+        {
+            let port = crate::share::port().ok_or("Enable sharing first")?;
+            peer.address = base.clone();
+            client::prefer_route(&peer, &own_id, port)
+                .map_err(|e| format!("Could not switch both devices to this connection: {e}"))?;
+        }
+        service.prefer_route(&hello.id, &hello.name, &base);
         super::discovery::knock(host);
         Ok(hello.id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn sync_wave_peer(id: String, app: AppHandle) -> Result<(), String> {
+    blocking(move || {
+        let service = service(&app);
+        let peer = service
+            .host()
+            .peers()
+            .into_iter()
+            .find(|p| p.id == id)
+            .ok_or("Device is no longer paired")?;
+        let hello = client::hello(&peer.address).map_err(|e| {
+            super::discovery::search_now();
+            format!("Could not reconnect. Searching for the device again. {e}")
+        })?;
+        if hello.id != id {
+            return Err("The address now belongs to another device. Search again.".into());
+        }
+        let already_here = service.registry.lock().found.contains_key(&id);
+        service.sighted(&id, &hello.name, &peer.address);
+        if already_here {
+            service.host().catalog_changed(&id);
+        }
+        Ok(())
     })
     .await
 }

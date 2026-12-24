@@ -84,15 +84,18 @@ export default function EditMetadataDialog({
   tracks,
   onClose,
   onSave,
+  organizer = false,
   onGrantWriteAccess,
 }: {
   tracks: Track[];
+  organizer?: boolean;
   onClose: () => void;
   onSave: (edit: TagEdit) => Promise<void>;
   /** Re-runs the folder picker so a read-only grant can be upgraded. */
   onGrantWriteAccess?: () => void;
 }) {
-  useBackLayer(true, onClose);
+  const hasServer = tracks.some((t) => t.source_state === "remote");
+  const textOnly = organizer || hasServer;
   const shared = useMemo(() => sharedValues(tracks), [tracks]);
   const [values, setValues] = useState<Record<Field, string>>(() => {
     const initial = {} as Record<Field, string>;
@@ -103,6 +106,9 @@ export default function EditMetadataDialog({
   const [coverSrc, setCoverSrc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  useBackLayer(true, () => {
+    if (!saving) onClose();
+  });
   const [writable, setWritable] = useState(true);
 
   const single = tracks.length === 1;
@@ -114,6 +120,7 @@ export default function EditMetadataDialog({
     : `${tracks.length} tracks`;
 
   useEffect(() => {
+    if (textOnly) return;
     let cancelled = false;
     void (async () => {
       if (cover.kind === "remove") {
@@ -129,12 +136,14 @@ export default function EditMetadataDialog({
     return () => {
       cancelled = true;
     };
-  }, [cover, tracks]);
+  }, [cover, tracks, textOnly]);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const ok = await checkMetadataWriteAccess(tracks.map((t) => t.path));
+      const ok = await checkMetadataWriteAccess(
+        tracks.filter((t) => t.source_state !== "remote").map((t) => t.path),
+      );
       if (!cancelled) setWritable(ok);
     })();
     return () => {
@@ -191,19 +200,26 @@ export default function EditMetadataDialog({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div
+      className="modal-backdrop"
+      onClick={() => {
+        if (!saving) onClose();
+      }}
+    >
       <div
         className="modal-dialog metadata-dialog"
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
+          if (!saving && event.key === "Escape") onClose();
         }}
       >
         <div className="modal-header">
           <h2>Edit metadata</h2>
           <button
             className="modal-close-btn"
-            onClick={onClose}
+            onClick={() => {
+              if (!saving) onClose();
+            }}
             type="button"
             title="Close"
           >
@@ -217,6 +233,13 @@ export default function EditMetadataDialog({
             " Fields left blank where the tracks disagree are not changed."}
         </p>
 
+        {organizer && (
+          <p className="modal-hint">
+            {hasServer && "Server corrections stay in Wave across syncs. "}
+            {tracks.some((t) => t.source_state !== "remote") &&
+              "Saving writes tags to local files and downloads."}
+          </p>
+        )}
         {!writable && (
           <div className="modal-warning" role="status">
             <span>
@@ -241,40 +264,42 @@ export default function EditMetadataDialog({
             void submit();
           }}
         >
-          <div className="metadata-cover">
-            {coverSrc ? (
-              <img src={coverSrc} alt="Cover art" />
-            ) : (
-              <div className="metadata-cover-empty">
-                <BiImageAlt />
-              </div>
-            )}
-            <div className="metadata-cover-actions">
-              <button
-                type="button"
-                className="btn-ghost btn-sm"
-                onClick={() => void pickCover()}
-              >
-                Choose image
-              </button>
-              <button
-                type="button"
-                className="btn-ghost btn-sm"
-                onClick={() => setCover({ kind: "remove" })}
-              >
-                Remove
-              </button>
-              {cover.kind !== "keep" && (
+          {!textOnly && (
+            <div className="metadata-cover">
+              {coverSrc ? (
+                <img src={coverSrc} alt="Cover art" />
+              ) : (
+                <div className="metadata-cover-empty">
+                  <BiImageAlt />
+                </div>
+              )}
+              <div className="metadata-cover-actions">
                 <button
                   type="button"
                   className="btn-ghost btn-sm"
-                  onClick={() => setCover({ kind: "keep" })}
+                  onClick={() => void pickCover()}
                 >
-                  Undo
+                  Choose image
                 </button>
-              )}
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  onClick={() => setCover({ kind: "remove" })}
+                >
+                  Remove
+                </button>
+                {cover.kind !== "keep" && (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm"
+                    onClick={() => setCover({ kind: "keep" })}
+                  >
+                    Undo
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="metadata-fields">
             {fields.map((field) => (
@@ -303,7 +328,13 @@ export default function EditMetadataDialog({
           {error && <p className="modal-error">{error}</p>}
 
           <div className="modal-actions">
-            <button className="btn-ghost" onClick={onClose} type="button">
+            <button
+              className="btn-ghost"
+              onClick={() => {
+                if (!saving) onClose();
+              }}
+              type="button"
+            >
               Cancel
             </button>
             <button className="btn-primary" type="submit" disabled={saving}>

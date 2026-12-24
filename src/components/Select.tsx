@@ -41,6 +41,7 @@ export default function Select({
   className = "",
   "aria-label": ariaLabel,
   disabled = false,
+  allowDeselect = false,
 }: {
   value: string;
   options: SelectOption[];
@@ -50,6 +51,8 @@ export default function Select({
   className?: string;
   "aria-label"?: string;
   disabled?: boolean;
+  /** Clicking the chosen item clears the value instead of leaving it set. */
+  allowDeselect?: boolean;
 }) {
   const button = useRef<HTMLButtonElement | null>(null);
   const list = useRef<HTMLDivElement | null>(null);
@@ -81,7 +84,11 @@ export default function Select({
     const first = list.current?.querySelector<HTMLButtonElement>(
       "button:not(:disabled)",
     );
-    (chosen ?? first)?.focus({ preventScroll: true });
+    const item = chosen ?? first;
+    if (item) {
+      item.focus({ preventScroll: true });
+      item.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   }, [isOpen]);
 
   const close = () => {
@@ -91,7 +98,11 @@ export default function Select({
 
   const choose = (next: string) => {
     close();
-    if (next !== value) onChange(next);
+    if (next === value) {
+      if (allowDeselect) onChange("");
+    } else {
+      onChange(next);
+    }
   };
 
   const onListKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -106,6 +117,7 @@ export default function Select({
       items[(index + items.length) % items.length]?.focus();
     };
     if (event.key === "Escape" || event.key === "Tab") {
+      event.stopPropagation();
       event.preventDefault();
       close();
     } else if (event.key === "ArrowDown") move(at + 1);
@@ -150,7 +162,12 @@ export default function Select({
           <div
             ref={list}
             className="wave-select-list"
-            style={{ minWidth: Math.min(width, MAX_WIDTH) - MENU_INSET }}
+            style={{
+              minWidth: Math.max(
+                0,
+                Math.min(width, MAX_WIDTH, window.innerWidth - 16) - MENU_INSET,
+              ),
+            }}
             onKeyDown={onListKey}
           >
             {shown.map((option) => {

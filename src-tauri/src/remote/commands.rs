@@ -1120,6 +1120,13 @@ pub async fn list_remote_sources() -> Result<Vec<RemoteSourceDto>, String> {
 /// cached audio is deleted; downloads stay.
 #[tauri::command]
 pub async fn remove_remote_source(source_id: String, app: AppHandle) -> Result<(), String> {
+    if source_id.starts_with("wave-") {
+        return blocking(move || {
+            crate::peers::forget_by_source(&app, &source_id);
+            Ok(())
+        })
+        .await;
+    }
     let rt = runtime()?;
     let enabled = remote_enabled(&app);
     blocking(move || {
@@ -1516,12 +1523,18 @@ pub fn event_sink(app: AppHandle) -> Box<dyn Fn(RemoteEvent) + Send + Sync> {
             synced,
             total,
         } => {
+            if source_id.starts_with("wave-") {
+                let _ = app.emit("wave-peers-changed", ());
+            }
             let _ = app.emit(
                 "remote-sync-progress",
                 serde_json::json!({ "source_id": source_id, "synced": synced, "total": total }),
             );
         }
         RemoteEvent::SyncFinished { source_id, error } => {
+            if source_id.starts_with("wave-") {
+                let _ = app.emit("wave-peers-changed", ());
+            }
             let _ = app.emit(
                 "remote-sync-finished",
                 serde_json::json!({ "source_id": source_id, "error": error }),
@@ -1637,6 +1650,8 @@ pub(crate) fn add_wave_source(app: &AppHandle, peer: &crate::peers::PeerRecord) 
             Ok(_) => {}
             Err(_) => library.update_remote_source_config(&id, &json)?,
         }
+        library.sync_device_playlist(&id, &peer.name)?;
+        super::store::set_source_offline(&id, false);
         rt.reload_sources(library);
         Ok::<_, String>(())
     });
@@ -1645,6 +1660,7 @@ pub(crate) fn add_wave_source(app: &AppHandle, peer: &crate::peers::PeerRecord) 
         return;
     }
     sync_one_in_background(app, rt, id);
+    let _ = app.emit("library-changed", ());
     let _ = app.emit("remote-status-changed", ());
 }
 
@@ -1688,7 +1704,7 @@ pub(crate) fn remove_wave_source_by_id(app: &AppHandle, id: &str) {
     let id = id.to_string();
     let enabled = remote_enabled(app);
     let removed = rt.with_library(|library| {
-        library.delete_device_playlist(&id)?;
+        super::store::set_source_offline(&id, false);
         let cached = library.tombstone_remote_source(&id)?;
         for uri in cached {
             delete_cache_files(library, &uri);
@@ -1701,6 +1717,29 @@ pub(crate) fn remove_wave_source_by_id(app: &AppHandle, id: &str) {
     }
     let _ = app.emit("remote-status-changed", ());
     let _ = app.emit("library-changed", ());
+}
+
+/// A share change can race the initial, empty catalog. Read a fresh
+/// snapshot after the current walk, even if it is still receiving pages.
+pub(crate) fn refresh_wave_catalog(app: &AppHandle, peer_id: &str) {
+    let Ok(rt) = runtime() else { return };
+    let id = wave_source_id(peer_id);
+    if rt.backend(&id).is_none() {
+        if let Some((peer, _)) = crate::peers::lookup(peer_id) {
+            add_wave_source(app, &peer);
+        }
+        return;
+    }
+    if !remote_enabled(app) {
+        return;
+    }
+    let slot = rt.sync_slot(&id);
+    std::thread::spawn(move || {
+        while slot.load(std::sync::atomic::Ordering::Acquire) {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        let _ = sync::sync_source(rt, &id, true);
+    });
 }
 
 /// A paired Wave came into reach or left it: its songs show or hide, and on

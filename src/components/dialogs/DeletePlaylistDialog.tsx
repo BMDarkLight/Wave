@@ -10,10 +10,12 @@
 
 export default function DeletePlaylistDialog({
   name,
+  device = false,
   onCancel,
   onConfirm,
 }: {
   name: string;
+  device?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -27,17 +29,28 @@ export default function DeletePlaylistDialog({
         }}
       >
         <div className="modal-header">
-          <h2>Delete playlist?</h2>
+          <h2>{device ? "Unpair device?" : "Delete playlist?"}</h2>
         </div>
         <p className="confirm-text">
-          This will permanently delete "{name}". This action cannot be undone.
+          {device ? (
+            <>
+              Unpairing “{name}” removes its shared playlist and streamed songs
+              from your library and every playlist that uses them. Local files
+              and downloads stay on this device.
+            </>
+          ) : (
+            <>
+              This will permanently delete "{name}". This action cannot be
+              undone.
+            </>
+          )}
         </p>
         <div className="modal-actions">
           <button className="btn-ghost" onClick={onCancel} type="button">
             Cancel
           </button>
           <button className="btn-danger" onClick={onConfirm} type="button">
-            Delete
+            {device ? "Unpair device" : "Delete"}
           </button>
         </div>
       </div>

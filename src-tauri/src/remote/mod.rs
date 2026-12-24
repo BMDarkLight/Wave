@@ -99,6 +99,7 @@ pub struct RemoteRuntime {
     library: Mutex<Library>,
     backends: RwLock<HashMap<String, Arc<dyn RemoteBackend>>>,
     statuses: Mutex<HashMap<String, SourceState>>,
+    progress: Mutex<HashMap<String, (usize, Option<usize>)>>,
     syncing: Mutex<HashMap<String, Arc<AtomicBool>>>,
     plex_headers: RwLock<Option<PlexHeaders>>,
     events: EventSink,
@@ -140,6 +141,7 @@ impl RemoteRuntime {
             library: Mutex::new(library),
             backends: RwLock::new(HashMap::new()),
             statuses: Mutex::new(HashMap::new()),
+            progress: Mutex::new(HashMap::new()),
             syncing: Mutex::new(HashMap::new()),
             plex_headers: RwLock::new(None),
             events,
@@ -157,6 +159,21 @@ impl RemoteRuntime {
     }
 
     pub fn emit(&self, event: RemoteEvent) {
+        match &event {
+            RemoteEvent::SyncProgress {
+                source_id,
+                synced,
+                total,
+            } => {
+                self.progress
+                    .lock()
+                    .insert(source_id.clone(), (*synced, *total));
+            }
+            RemoteEvent::SyncFinished { source_id, .. } => {
+                self.progress.lock().remove(source_id);
+            }
+            _ => {}
+        }
         (self.events)(event);
     }
 
@@ -275,6 +292,10 @@ impl RemoteRuntime {
             .retain(|id, _| backends.contains_key(id));
         *self.backends.write() = backends;
         self.emit(RemoteEvent::StatusChanged);
+    }
+
+    pub fn progress(&self, source_id: &str) -> Option<(usize, Option<usize>)> {
+        self.progress.lock().get(source_id).copied()
     }
 
     pub fn status(&self, source_id: &str) -> SourceState {

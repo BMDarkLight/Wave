@@ -26,6 +26,7 @@ import {
   BiShuffle,
   BiX,
 } from "react-icons/bi";
+import { incomplete } from "../../utils/organizer";
 import Artwork from "../Artwork";
 import { useDragSelect } from "../../hooks/useDragSelect";
 import Select from "../Select";
@@ -132,6 +133,7 @@ export default function AddFromLibraryDialog({
   onAdd,
   mode = "add",
   initialPaths,
+  organizer,
 }: {
   targetName: string;
   libraryPlaylistId: string | null;
@@ -141,15 +143,24 @@ export default function AddFromLibraryDialog({
   existingPaths: Set<string>;
   adding: boolean;
   onClose: () => void;
-  onPickFile: () => void;
-  onAdd: (paths: string[]) => void;
+  onPickFile?: () => void;
+  onAdd?: (paths: string[]) => void;
   /** "share" picks the songs another Wave may see, not songs to add. */
   mode?: "add" | "share";
   /** Songs picked when the picker opens. */
   initialPaths?: string[];
+  organizer?: {
+    tracks: Track[];
+    online: boolean;
+    onLookup: (tracks: Track[]) => void;
+    onEdit: (tracks: Track[]) => void;
+    feedback: ReactNode;
+  };
 }) {
   const sharing = mode === "share";
-  const [library, setLibrary] = useState<Track[] | null>(null);
+  const [loadedTracks, setLibrary] = useState<Track[] | null>(null);
+  const library = organizer?.tracks ?? loadedTracks;
+  const [scope, setScope] = useState("all");
   const [loadError, setLoadError] = useState(false);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab>("songs");
@@ -164,6 +175,7 @@ export default function AddFromLibraryDialog({
   const rangeAnchor = useRef<{ list: string; index: number } | null>(null);
 
   useEffect(() => {
+    if (organizer) return;
     if (!libraryPlaylistId) {
       setLibrary([]);
       return;
@@ -181,7 +193,7 @@ export default function AddFromLibraryDialog({
     return () => {
       cancelled = true;
     };
-  }, [libraryPlaylistId]);
+  }, [libraryPlaylistId, organizer]);
 
   // Start from what was picked before, once the library has loaded.
   const seeded = useRef(false);
@@ -200,8 +212,28 @@ export default function AddFromLibraryDialog({
 
   const trimmed = query.trim();
   const allTracks = useMemo(
-    () => (library ?? []).filter((track) => !sharing || isShareable(track)),
-    [library, sharing],
+    () =>
+      (library ?? []).filter((track) => {
+        if (sharing) return isShareable(track);
+        switch (scope) {
+          case "missing":
+            return incomplete(track);
+          case "remote":
+            return isRemote(track);
+          case "download":
+            return track.source_state === "downloaded";
+          case "local":
+            return !track.source_state;
+          default:
+            return true;
+        }
+      }),
+    [library, sharing, scope],
+  );
+  // User playlists can still contain unavailable or preview-only songs.
+  const allowedPaths = useMemo(
+    () => (organizer ? new Set(allTracks.map((t) => t.path)) : null),
+    [organizer, allTracks],
   );
 
   const songs = useMemo(() => {
@@ -317,7 +349,9 @@ export default function AddFromLibraryDialog({
   );
 
   const canPick = (track: Track) =>
-    (!sharing || isShareable(track)) && !existingPaths.has(track.path);
+    (!sharing || isShareable(track)) &&
+    (!allowedPaths || allowedPaths.has(track.path)) &&
+    !existingPaths.has(track.path);
 
   const setPicked = (tracks: Track[], on: boolean) => {
     setPicks((prev) => {
@@ -411,7 +445,11 @@ export default function AddFromLibraryDialog({
     if (collection.tracks) return collection.tracks;
     const tracks = (
       await getPlaylistTracksById(collection.key).catch(() => [] as Track[])
-    ).filter((track) => !sharing || isShareable(track));
+    ).filter(
+      (track) =>
+        (!sharing || isShareable(track)) &&
+        (!allowedPaths || allowedPaths.has(track.path)),
+    );
     setPlaylistTracks((prev) => ({ ...prev, [collection.key]: tracks }));
     return tracks;
   };
@@ -487,7 +525,18 @@ export default function AddFromLibraryDialog({
         <span className="song-picker-meta">
           <span className="song-picker-title">{getTrackTitle(track)}</span>
           <span className="song-picker-sub">
-            {[track.artist, track.album].filter(Boolean).join(" · ")}
+            {[
+              track.artist,
+              track.album,
+              organizer &&
+                (isRemote(track)
+                  ? track.source_provider || "Server"
+                  : track.source_state === "downloaded"
+                    ? "Download"
+                    : null),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         </span>
         {inPlaylist ? (
@@ -698,9 +747,11 @@ export default function AddFromLibraryDialog({
         className="modal-dialog song-picker"
         role="dialog"
         aria-label={
-          sharing
-            ? `Share songs with ${targetName}`
-            : `Add songs to ${targetName}`
+          organizer
+            ? "Organize library"
+            : sharing
+              ? `Share songs with ${targetName}`
+              : `Add songs to ${targetName}`
         }
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
@@ -716,9 +767,15 @@ export default function AddFromLibraryDialog({
       >
         <div className="modal-header">
           <h2 className="song-picker-heading">
-            {sharing ? "Share songs" : "Add songs"}
+            {organizer
+              ? "Organize library"
+              : sharing
+                ? "Share songs"
+                : "Add songs"}
             <span title={targetName}>
-              {sharing ? "with" : "to"} {targetName}
+              {organizer
+                ? "Choose songs to edit or match to a release"
+                : (sharing ? "with " : "to ") + targetName}
             </span>
           </h2>
           <button
@@ -772,6 +829,11 @@ export default function AddFromLibraryDialog({
         </div>
 
         {toolbar}
+        {organizer && !organizer.online && (
+          <p className="modal-hint">
+            Enable Outside Sourcing in Settings for MusicBrainz matching.
+          </p>
+        )}
 
         <div
           key={viewKey}
@@ -783,7 +845,30 @@ export default function AddFromLibraryDialog({
         </div>
 
         <div className="song-picker-footer">
-          {!sharing && (
+          {organizer && (
+            <div className="song-picker-order">
+              <span className="song-picker-order-label">Show</span>
+              <Select
+                aria-label="Filter songs"
+                value={scope}
+                options={[
+                  { value: "all", label: "All sources" },
+                  { value: "local", label: "Local files" },
+                  { value: "download", label: "Downloads" },
+                  { value: "remote", label: "Servers" },
+                  { value: "missing", label: "Missing tags" },
+                ]}
+                onChange={(value) => {
+                  setScope(value);
+                  setOpenCollection(null);
+                  setPlaylistTracks({});
+                  rangeAnchor.current = null;
+                }}
+              />
+              {organizer.feedback}
+            </div>
+          )}
+          {!organizer && !sharing && (
             <div className="song-picker-order">
               <span className="song-picker-order-label">Add as</span>
               <Select
@@ -807,7 +892,17 @@ export default function AddFromLibraryDialog({
             </div>
           )}
           <div className="song-picker-actions">
-            {!sharing && (
+            {organizer && (
+              <button
+                className="btn-ghost"
+                type="button"
+                disabled={!pickedCount}
+                onClick={() => organizer.onEdit(pickedTracks)}
+              >
+                Edit tags
+              </button>
+            )}
+            {!organizer && !sharing && (
               <button
                 className="btn-ghost"
                 type="button"
@@ -821,22 +916,38 @@ export default function AddFromLibraryDialog({
               {pickedCount > 0 &&
                 `${plural(pickedCount, "song")}${pickedSeconds > 0 ? ` · ${formatListenDuration(pickedSeconds)}` : ""}`}
             </span>
-            <button
-              className="btn-primary"
-              type="button"
-              onClick={() => onAdd(pickedTracks.map((track) => track.path))}
-              disabled={adding || pickedCount === 0}
-            >
-              {sharing
-                ? adding
-                  ? "Sharing…"
-                  : `Share ${pickedCount}`
-                : adding
-                  ? "Adding…"
-                  : pickedCount > 0
-                    ? `Add ${pickedCount}`
-                    : "Add"}
-            </button>
+            {organizer ? (
+              <button
+                className="btn-primary"
+                type="button"
+                disabled={!pickedCount || !organizer.online}
+                title={
+                  organizer.online
+                    ? "Match songs with MusicBrainz"
+                    : "Enable Outside Sourcing in Settings for MusicBrainz"
+                }
+                onClick={() => organizer.onLookup(pickedTracks)}
+              >
+                Find release
+              </button>
+            ) : (
+              <button
+                className="btn-primary"
+                type="button"
+                onClick={() => onAdd?.(pickedTracks.map((track) => track.path))}
+                disabled={adding || pickedCount === 0}
+              >
+                {sharing
+                  ? adding
+                    ? "Sharing…"
+                    : `Share ${pickedCount}`
+                  : adding
+                    ? "Adding…"
+                    : pickedCount > 0
+                      ? `Add ${pickedCount}`
+                      : "Add"}
+              </button>
+            )}
           </div>
         </div>
       </div>

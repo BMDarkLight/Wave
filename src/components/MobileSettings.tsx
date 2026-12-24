@@ -22,6 +22,7 @@ import {
 import {
   BiArrowBack,
   BiCloud,
+  BiLibrary,
   BiFolder,
   BiListUl,
   BiMicrophone,
@@ -95,6 +96,7 @@ const CACHE_SIZES = [
   { mb: 10240, label: "10 GB" },
 ];
 import type { AppUpdate } from "../hooks/useAppUpdate";
+import type { OnlinePlayUpdates } from "../hooks/useOnlinePlayUpdates";
 
 const THEME_CHOICES: { mode: ThemeMode; label: string; Icon: IconType }[] = [
   { mode: "system", label: "System", Icon: BiAdjust },
@@ -334,6 +336,8 @@ interface MobileSettingsProps {
   onExportLyrics: () => Promise<string | null>;
   onImportLyrics: () => Promise<string | null>;
   autoLyricsDownload: boolean;
+  organizerEnabled: boolean;
+  onOrganizerChange: (enabled: boolean) => void;
   onAutoLyricsDownloadChange: (enabled: boolean) => void;
   waveformSeekEnabled: boolean;
   onWaveformSeekChange: (enabled: boolean) => void;
@@ -366,6 +370,8 @@ interface MobileSettingsProps {
   onSelectOutputDevice: (name: string) => Promise<void>;
   onResetApp: () => Promise<void>;
   update: AppUpdate;
+  /** Runtime update checks and downloads for Online play. */
+  onlinePlayUpdates: OnlinePlayUpdates;
   /** Other Waves on the network. */
   wavePeers: WavePeer[];
   /** Open the Devices page. */
@@ -405,6 +411,8 @@ export default function MobileSettings({
   onExportLyrics,
   onImportLyrics,
   autoLyricsDownload,
+  organizerEnabled,
+  onOrganizerChange,
   onAutoLyricsDownloadChange,
   waveformSeekEnabled,
   onWaveformSeekChange,
@@ -437,6 +445,7 @@ export default function MobileSettings({
   onSelectOutputDevice,
   onResetApp,
   update,
+  onlinePlayUpdates,
   wavePeers,
   onOpenWaveDevices,
 }: MobileSettingsProps) {
@@ -460,6 +469,7 @@ export default function MobileSettings({
   const [onlinePlay, setOnlinePlay] = useState<OnlinePlayStatus | null>(null);
   const [askingOnlinePlay, setAskingOnlinePlay] = useState(false);
   const [onlinePlayError, setOnlinePlayError] = useState<string | null>(null);
+  const [onlinePlayNotice, setOnlinePlayNotice] = useState<string | null>(null);
   // Desktop only; stays null on Android, which has no close button.
   const [closeAction, setCloseActionState] = useState<CloseAction | null>(null);
 
@@ -762,7 +772,7 @@ export default function MobileSettings({
                           className="mset-icon-btn mset-icon-btn-danger"
                           onClick={() => onDeletePlaylist(pl.id)}
                           type="button"
-                          title="Delete"
+                          title={pl.peer_source_id ? "Unpair device" : "Delete"}
                         >
                           <BiTrash />
                         </button>
@@ -828,6 +838,28 @@ export default function MobileSettings({
             {lyricsStatus && (
               <p className="mset-hint mset-lyrics-status">{lyricsStatus}</p>
             )}
+          </div>
+        </section>
+
+        <section className="mset-section">
+          <h2>
+            <BiLibrary /> Library
+          </h2>
+          <div className="mset-card">
+            <label className="mset-gapless-row">
+              <input
+                type="checkbox"
+                checked={organizerEnabled}
+                onChange={(event) => onOrganizerChange(event.target.checked)}
+              />
+              <span className="mset-gapless-copy">
+                <span className="mset-gapless-label">Organize library</span>
+                <span className="mset-gapless-hint">
+                  Show batch tag editing and optional MusicBrainz release
+                  matching in Library.
+                </span>
+              </span>
+            </label>
           </div>
         </section>
 
@@ -963,37 +995,98 @@ export default function MobileSettings({
                     </div>
                   )}
 
-                {onlinePlay?.installed &&
-                  onlinePlay.needs_install &&
-                  !sourceSettings.online_play_enabled && (
-                    <div className="mset-row mset-nested-row">
-                      <span className="mset-row-text">
-                        <span className="mset-row-label">
-                          Online play tools
-                        </span>
-                        <span className="mset-row-value">
-                          {onlinePlayError ??
-                            `yt-dlp ${onlinePlay.ytdlp_version ?? ""}, Deno ${onlinePlay.deno_version ?? ""}`}
-                        </span>
+                {onlinePlay?.installed && onlinePlay.needs_install && (
+                  <div className="mset-row mset-nested-row">
+                    <span className="mset-row-text">
+                      <span className="mset-row-label">Online play tools</span>
+                      <span className="mset-row-value">
+                        {onlinePlayError ??
+                          `yt-dlp ${onlinePlay.ytdlp_version ?? ""}, Deno ${onlinePlay.deno_version ?? ""}`}
                       </span>
+                      {onlinePlayUpdates.busy ? (
+                        <span className="mset-row-value">
+                          {onlinePlayUpdates.progress
+                            ? `Downloading ${onlinePlayUpdates.progress.tool === "deno" ? "Deno" : "yt-dlp"} · ${Math.round(onlinePlayUpdates.progress.received / 1_000_000)} of ${Math.round(onlinePlayUpdates.progress.total / 1_000_000)} MB`
+                            : "Updating…"}
+                        </span>
+                      ) : onlinePlayUpdates.updates.length > 0 ? (
+                        <span className="mset-row-value">
+                          Update available:{" "}
+                          {onlinePlayUpdates.updates
+                            .map(
+                              (u) =>
+                                `${u.tool === "deno" ? "Deno" : "yt-dlp"} ${u.installed} → ${u.latest}`,
+                            )
+                            .join(", ")}
+                        </span>
+                      ) : (
+                        onlinePlayNotice && (
+                          <span className="mset-row-value">
+                            {onlinePlayNotice}
+                          </span>
+                        )
+                      )}
+                    </span>
+                    <span className="mset-row-actions">
                       <button
                         className="btn-secondary mset-row-btn"
                         type="button"
+                        disabled={
+                          onlinePlayUpdates.busy || onlinePlayUpdates.checking
+                        }
                         onClick={() => {
                           setOnlinePlayError(null);
-                          removeOnlinePlay()
-                            .then(setOnlinePlay)
-                            .catch((e) =>
-                              setOnlinePlayError(
-                                e instanceof Error ? e.message : String(e),
-                              ),
-                            );
+                          setOnlinePlayNotice(null);
+                          void (async () => {
+                            if (onlinePlayUpdates.updates.length > 0) {
+                              if (await onlinePlayUpdates.update()) {
+                                const status =
+                                  await getOnlinePlayStatus().catch(() => null);
+                                if (status) setOnlinePlay(status);
+                                setOnlinePlayNotice("Updated");
+                              }
+                            } else {
+                              const found = await onlinePlayUpdates.check();
+                              if (!found.length)
+                                setOnlinePlayNotice("Up to date");
+                            }
+                          })();
                         }}
                       >
-                        Remove
+                        {onlinePlayUpdates.busy
+                          ? "Updating…"
+                          : onlinePlayUpdates.checking
+                            ? "Checking…"
+                            : onlinePlayUpdates.updates.length > 0
+                              ? "Update"
+                              : "Check for updates"}
                       </button>
-                    </div>
-                  )}
+                      {!sourceSettings.online_play_enabled && (
+                        <button
+                          className="btn-ghost mset-row-btn"
+                          type="button"
+                          disabled={onlinePlayUpdates.busy}
+                          onClick={() => {
+                            setOnlinePlayError(null);
+                            setOnlinePlayNotice(null);
+                            removeOnlinePlay()
+                              .then((status) => {
+                                setOnlinePlay(status);
+                                onlinePlayUpdates.clear();
+                              })
+                              .catch((e) =>
+                                setOnlinePlayError(
+                                  e instanceof Error ? e.message : String(e),
+                                ),
+                              );
+                          }}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                )}
               </>
             )}
 

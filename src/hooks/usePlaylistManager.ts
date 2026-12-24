@@ -144,6 +144,7 @@ export function usePlaylistManager({
 
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [deletePlaylistConfirm, setDeletePlaylistConfirm] = useState<{
+    device: boolean;
     id: string;
     name: string;
   } | null>(null);
@@ -297,7 +298,11 @@ export function usePlaylistManager({
 
   const handleDeletePlaylist = async (id: string) => {
     const playlistInfo = playlists.find((p) => p.id === id);
-    setDeletePlaylistConfirm({ id, name: playlistInfo?.name ?? "Unknown" });
+    setDeletePlaylistConfirm({
+      id,
+      device: !!playlistInfo?.peer_source_id,
+      name: playlistInfo?.name ?? "Unknown",
+    });
   };
 
   const confirmDeletePlaylist = async () => {

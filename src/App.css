@@ -2068,6 +2068,18 @@ input[type="search"]::-webkit-search-decoration {
   font-weight: 600;
 }
 
+/* Sits above the Wave release toast when both are showing. */
+.runtime-update-toast {
+  bottom: calc(var(--player-height) + var(--section-inset) + 60px);
+  white-space: nowrap;
+  max-width: min(640px, 92vw);
+}
+
+.runtime-update-toast .update-toast-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .update-toast-text {
   min-width: 0;
 }
@@ -3000,6 +3012,85 @@ img.queue-thumb {
   background: rgba(var(--glass-menu), 0.72);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+}
+
+/* Release matching shares the library picker's scroll and footer. */
+.organizer-tools,
+.organizer-row,
+.device-sync {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.organizer-tools,
+.organizer-row {
+  justify-content: space-between;
+  padding: 10px 0;
+}
+.organizer-results {
+  padding-inline: 20px;
+  overflow-y: auto;
+}
+
+.organizer-tools progress {
+  flex: 1;
+  min-width: 24px;
+  height: 6px;
+  accent-color: var(--green);
+}
+.organizer .modal-input {
+  margin: 0;
+  min-width: 0;
+  height: 42px;
+  font-size: 14px;
+}
+.organizer-row {
+  width: 100%;
+  color: inherit;
+  background: transparent;
+  text-align: start;
+  border: none;
+  border-bottom: 1px solid rgba(var(--ink), 0.1);
+}
+button.organizer-row:hover {
+  background: rgba(var(--ink), 0.07);
+}
+.organizer-row span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.organizer-row small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.song-picker-order .modal-error {
+  max-height: 88px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.device-sync {
+  display: inline-flex;
+  flex-wrap: wrap;
+  margin: 6px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.device-sync progress {
+  width: min(155px, 100%);
+  height: 7px;
+}
+@media (max-width: 640px) {
+  .organizer-tools,
+  .organizer-row {
+    flex-wrap: wrap;
+  }
+  .organizer-row select {
+    max-width: 100%;
+  }
 }
 
 .metadata-cover {
@@ -9074,11 +9165,26 @@ div.album-hero-cover {
   color: var(--on-green);
 }
 
-/* Sits with the playlist's track count instead of floating in a row of its
-   own between the header and the list. */
-.hero-copy > p .filter-chip {
-  margin-left: 10px;
-  vertical-align: middle;
+.playlist-page .hero-copy > p.library-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+}
+
+.library-summary .filter-chip,
+.library-summary .playlist-synced-note,
+.library-sync-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.25;
+}
+.library-summary .filter-chip svg {
+  flex: none;
+}
+.library-summary .device-sync {
+  margin: 0;
 }
 
 /* Adding a media source, and setting up a remote one. */
@@ -9267,18 +9373,69 @@ div.album-hero-cover {
 .context-menu.wave-select-menu {
   z-index: 240;
   max-width: min(360px, calc(100vw - 16px));
+  min-width: min(196px, calc(100vw - 16px));
+  max-height: min(360px, calc(100dvh - 16px), 56dvh);
   overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 .context-menu-backdrop:has(+ .wave-select-menu) {
   z-index: 235;
 }
 
+/* Keep long lists the same width before and after the menu is clamped
+   to the screen. A shrink-to-fit menu can widen when it moves left. */
+.context-menu.wave-select-menu:has(button:nth-child(8)) {
+  width: min(360px, calc(100vw - 20px));
+}
 .wave-select-list {
+  min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
+.wave-select-menu button {
+  min-width: 0;
+}
+.wave-select-menu button span {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.wave-select-menu .wave-select-check {
+  flex-shrink: 0;
+}
+.organizer-tools > .wave-select {
+  min-width: 0;
+  flex: 1;
+}
+.organizer-tools progress {
+  flex: 1;
+  min-width: 24px;
+  height: 7px;
+  accent-color: var(--green);
+}
+.organizer-results {
+  padding-inline: 16px;
+}
+.organizer-results .wave-select {
+  width: 100%;
+  min-width: 0;
+}
+.organizer button.organizer-row {
+  cursor: pointer;
+}
+.organizer-tools {
+  flex-shrink: 0;
+}
+.organizer-tools .modal-input {
+  flex: 1;
+}
+.organizer .song-picker-heading span {
+  font-size: 13px;
+}
 .wave-select-menu .wave-select-check {
   visibility: hidden;
 }
@@ -10892,4 +11049,152 @@ button.stats-rank-row:hover {
     flex-shrink: 0;
     font-size: 20px;
   }
+}
+
+.device-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 16px;
+  padding: 4px;
+  gap: 4px;
+  background: rgba(var(--ink), 0.055);
+}
+.device-modes button,
+.device-options {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 12px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.device-modes svg,
+.device-options svg {
+  font-size: 20px;
+  flex-shrink: 0;
+}
+.device-modes button[aria-pressed="true"] {
+  color: var(--on-green);
+  background: var(--green);
+}
+.device-modes button:hover:not([aria-pressed="true"]),
+.device-options:hover {
+  background: rgba(var(--ink), 0.08);
+  color: var(--text);
+}
+.device-options {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+}
+.device-options[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.paired-wave {
+  position: relative;
+  gap: 8px;
+}
+.paired-wave .wdev-head {
+  padding-right: 36px;
+}
+.paired-wave .device-sync {
+  margin: 0 0 2px 52px;
+  color: var(--muted);
+}
+.paired-wave .wdev-actions {
+  margin-left: 52px;
+  align-items: center;
+}
+.paired-wave .wdev-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.paired-wave .peer-options {
+  padding-top: 12px;
+  border-top: 1px solid rgba(var(--ink), 0.09);
+}
+.peer-options small {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.device-empty {
+  line-height: 1.55;
+  padding: 4px 0;
+}
+.bt-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bt-panel .bt-content {
+  margin: 0;
+}
+.bt-panel .modal-input {
+  flex: 1;
+  min-width: 0;
+}
+.bt-panel label {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+}
+.bt-panel .wave-select {
+  width: 100%;
+  min-width: 0;
+}
+.bt-panel .btn-primary {
+  justify-self: start;
+}
+@media (max-width: 560px) {
+  .device-modes button {
+    flex-direction: column;
+    font-size: 12px;
+    padding: 9px 3px;
+    gap: 5px;
+  }
+  .paired-wave .wdev-actions,
+  .paired-wave .device-sync {
+    margin-left: 0;
+  }
+  .paired-wave .wdev-actions button {
+    flex: 1;
+    white-space: nowrap;
+    justify-content: center;
+  }
+  .peer-options small {
+    flex-basis: 100%;
+  }
+}
+.bt-content {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  min-width: 0;
+}
+.bt-content p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.bt-content .modal-input {
+  min-width: 0;
+  margin: 0;
+}
+.bt-line {
+  justify-content: space-between;
+}
+.bt-line button {
+  flex-shrink: 0;
+}
+.bt-content > strong {
+  padding-top: 14px;
+  border-top: 1px solid rgba(var(--ink), 0.1);
 }

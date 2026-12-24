@@ -115,6 +115,16 @@ pub fn unpair(address: &str, body: &UnpairBody) -> Result<(), CallError> {
     .map(drop)
 }
 
+pub fn prefer_route(peer: &PeerRecord, own_id: &str, port: u16) -> Result<(), CallError> {
+    let request = client().post(format!("{}/wave/route?port={port}", peer.address));
+    checked(signed(request, own_id, peer).send()).map(drop)
+}
+
+pub fn catalog_changed(peer: &PeerRecord, own_id: &str) -> Result<(), CallError> {
+    let request = client().post(format!("{}/wave/catalog-changed", peer.address));
+    checked(signed(request, own_id, peer).send()).map(drop)
+}
+
 pub fn catalog(peer: &PeerRecord, own_id: &str, cursor: usize) -> Result<CatalogPage, CallError> {
     let request = client().get(format!("{}/wave/catalog?cursor={cursor}", peer.address));
     checked(signed(request, own_id, peer).send())?

@@ -29,6 +29,16 @@ pub mod tools;
 #[cfg(not(target_os = "android"))]
 pub mod ytdlp;
 
+/// A newer release of an installed program, found without downloading it.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct ToolUpdate {
+    pub tool: String,
+    /// Release tag currently installed.
+    pub installed: String,
+    /// Release tag available from GitHub.
+    pub latest: String,
+}
+
 /// Marks a source track's audio as a YouTube video for [`router`] to find,
 /// written `youtube:<id>.<ext>` so the extension still reads as one.
 const AUDIO_REF_PREFIX: &str = "youtube:";

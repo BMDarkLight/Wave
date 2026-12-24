@@ -15,6 +15,7 @@ export interface WavePeer {
   id: string;
   name: string;
   online: boolean;
+  address: string;
   paired: boolean;
   /** What this Wave shares with it. */
   share: "everything" | "songs" | "nothing";
@@ -24,6 +25,11 @@ export interface WavePeer {
   /** This Wave asked it and waits for its answer. */
   asked: boolean;
   playlist_id: string | null;
+  song_count: number;
+  sync_state:
+    "ok" | "syncing" | "unreachable" | "signed_out" | "blocked" | null;
+  sync_progress: [number, number | null] | null;
+  sync_error: string | null;
   /** It is playing one of this Wave's songs. */
   playing_from_me: boolean;
 }
@@ -58,6 +64,9 @@ export const getWaveSharePaths = (id: string): Promise<string[]> =>
 
 export const dismissWavePeer = (id: string): Promise<void> =>
   safeInvoke("dismiss_wave_peer", { id });
+
+export const syncWavePeer = (id: string): Promise<void> =>
+  safeInvoke("sync_wave_peer", { id });
 
 export const forgetWavePeer = (id: string): Promise<void> =>
   safeInvoke("forget_wave_peer", { id });
