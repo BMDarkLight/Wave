@@ -12,10 +12,7 @@ import { useEffect, useRef } from "react";
 
 type WakeLockSentinelLike = {
   released: boolean;
-  addEventListener: (
-    type: "release",
-    listener: () => void,
-  ) => void;
+  addEventListener: (type: "release", listener: () => void) => void;
   release: () => Promise<void>;
 };
 
