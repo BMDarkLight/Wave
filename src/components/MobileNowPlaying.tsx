@@ -60,6 +60,7 @@ import WaveformSeek from "./WaveformSeek";
 import SpeedRow from "./SpeedRow";
 import Select from "./Select";
 import { beginSeekGesture, endSeekGesture } from "../utils/seekGesture";
+import { useScreenWakeLock } from "../hooks/useScreenWakeLock";
 
 const formatTime = (seconds?: number | null) => {
   if (!seconds || !Number.isFinite(seconds)) return "0:00";
@@ -736,6 +737,11 @@ export default function MobileNowPlaying({
     view === "lyrics",
     activeLineRef,
   );
+
+  // Reading lyrics is an intentional, focused mobile activity. Keep the
+  // display awake only for this view; cover, queue, and the rest of the app
+  // retain the device's normal screen timeout behavior.
+  useScreenWakeLock(view === "lyrics");
 
   // Tapping the cover only leads to lyrics that follow the music.
   const coverOpensLyrics = view === "cover" && !!timedLyrics;

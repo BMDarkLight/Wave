@@ -2924,7 +2924,6 @@ function App() {
               }
               devicesOnline={devicesOnline}
               devicesAsking={devicesAsking}
-              onOrganize={organizerEnabled ? openOrganizer : undefined}
               onGoAlbums={goAlbums}
               onGoArtists={goArtists}
               onOpenSettings={handleOpenMobileSettings}

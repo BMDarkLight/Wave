@@ -15,7 +15,6 @@
 import type { ReactNode } from "react";
 import PullToRefresh from "./PullToRefresh";
 import {
-  BiEditAlt,
   BiAlbum,
   BiBarChartAlt2,
   BiChevronRight,
@@ -45,7 +44,6 @@ interface MobileLibraryPageProps {
   devicesOnline: number;
   /** Waves waiting for an answer to share libraries. */
   devicesAsking: number;
-  onOrganize?: () => void;
   onGoAlbums: () => void;
   onGoArtists: () => void;
   onOpenSettings: () => void;
@@ -165,7 +163,6 @@ export default function MobileLibraryPage({
   onGoDevices,
   devicesOnline,
   devicesAsking,
-  onOrganize,
   onGoAlbums,
   onGoArtists,
   onOpenSettings,
@@ -223,13 +220,6 @@ export default function MobileLibraryPage({
               label="All songs"
               count={libraryPlaylist.track_count}
               onClick={() => onSelectPlaylist(libraryPlaylist.id)}
-            />
-          )}
-          {libraryPlaylist && onOrganize && (
-            <Row
-              icon={<BiEditAlt />}
-              label="Organize library"
-              onClick={onOrganize}
             />
           )}
           {favoritesPlaylist && (
