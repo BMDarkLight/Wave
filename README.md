@@ -102,6 +102,10 @@ live.
 recommendations, skipping tracks that are offline. Use the arrows beside a
 shelf on desktop or swipe across the covers on a phone.
 
+**Recently played** lets you replay a song or use its menu to queue it.
+On desktop, click the sidebar icon next to Wave to switch between full
+navigation and a compact strip of icons and playlist artwork.
+
 The interface screenshots use a sample library and simulated catalog results.
 
 <img src="docs/screenshots/desktop-home.png" alt="Home screen with featured track, mix and album shelves" width="100%">
@@ -336,6 +340,8 @@ also stops Wave from analysing tracks for it.
 
 ### Lyrics
 
+On desktop, click the playing song’s title or artwork to open or close the lyrics panel.
+
 Lyrics are fetched automatically from [LRCLIB](https://lrclib.net) when a song
 starts (toggleable), stored with the track, and highlighted line by line in sync
 with playback. You can also import your own `.lrc` files, export everything as a
@@ -360,6 +366,14 @@ On Android, tap **Sound** in Now Playing to adjust the equalizer and playback sp
 <img src="docs/screenshots/android-eq.png" alt="Android: Bass, treble, speed and equalizer" width="30%">
 
 ### Playlists, favorites & folder sync
+
+Open a playlist and select its picture, or choose **Playlist options** → **Choose
+picture**. Wave saves a thumbnail locally, so moving the original file is safe.
+To return to the carousel, choose **Use album covers**. Wave cycles through up
+to four distinct covers in playlist order. Turning off animations or reducing
+motion keeps the first cover still.
+
+<img src="docs/screenshots/desktop-playlist.png" alt="Playlist artwork with the desktop sidebar collapsed" width="100%">
 
 Create, rename, delete, import, and export playlists (`m3u` and `json`).
 **Favorites** and **All Local Files** are permanent seeded playlists. Any playlist
@@ -388,7 +402,7 @@ genres — computed locally from your own playback history.
   your playlists and the mini player.
 - **Menu bar and shortcuts.** On macOS, a full menu bar. Everywhere,
   Cmd/Ctrl with: Right/Left to skip, Up/Down for volume, O to open files,
-  Shift+O to add a folder, N for a new playlist, F to search, U for the
+  Shift+O to add a folder, N for a new playlist, F or K to search, U for the
   queue, L for lyrics, Shift+M for the mini player, and Space to play or
   pause.
 - **OS media controls** — the platform's own now-playing widget, media keys, and
@@ -453,7 +467,7 @@ directly — no copying your music into app storage.
   and it picks up again afterwards; unplugging headphones or another app
   starting playback pauses it.
 - **Search** offers recent artists before you type. Tap a name to search your library.
-- **Now Playing** puts Lyrics, Queue, Timer, Devices and Sound under the playback controls.
+- The five icons below playback control lyrics, the queue, the sleep timer, devices and sound, from left to right.
 - **Back** closes the top sheet first. From Queue or Lyrics it returns to the
   cover, then to the screen underneath. Open an album from Search and Back
   restores your query. At Home, press Back twice within two seconds to exit.
@@ -476,8 +490,10 @@ directly — no copying your music into app storage.
 <img src="docs/screenshots/android-queue.png" alt="Android: Up next" width="30%">
 <img src="docs/screenshots/android-albums.png" alt="Android: Albums" width="30%">
 
+<img src="docs/screenshots/android-playlist.png" alt="Android playlist picture and controls" width="30%">
 <img src="docs/screenshots/android-recent.png" alt="Android: Recent artists" width="30%">
 <img src="docs/screenshots/android-search.png" alt="Android: Library search" width="30%">
+
 <img src="docs/screenshots/android-sources.png" alt="Android: Remote sources" width="30%">
 
 </div>
