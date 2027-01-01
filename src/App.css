@@ -11956,3 +11956,153 @@ button.stats-rank-row:hover {
     gap: 12px;
   }
 }
+
+/* A personal picture stays still. Shared album covers dissolve in track order. */
+.playlist-picture {
+  flex: none;
+  width: 36px;
+  aspect-ratio: 1;
+  position: relative;
+  overflow: hidden;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: var(--art-placeholder-card);
+  font-size: 14px;
+  font-weight: 600;
+}
+.playlist-picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.playlist-picture img:not(:first-of-type) {
+  opacity: 0;
+}
+@keyframes playlist-cover-2 {
+  0%,
+  55%,
+  100% {
+    opacity: 0;
+  }
+  5%,
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes playlist-cover-3 {
+  0%,
+  38.333%,
+  100% {
+    opacity: 0;
+  }
+  5%,
+  33.333% {
+    opacity: 1;
+  }
+}
+@keyframes playlist-cover-4 {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  5%,
+  25% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.no-motion):not(.reduce-motion)
+    .playlist-picture
+    img:not(:first-of-type) {
+    animation: var(--turn) var(--cycle) linear var(--offset) infinite;
+  }
+}
+.playlist-picture:hover img {
+  animation-play-state: paused !important;
+}
+.picture-edit {
+  position: relative;
+  border: none;
+  background: none;
+  color: white;
+  border-radius: 10px;
+}
+.picture-edit .playlist-picture {
+  width: 64px;
+  border-radius: inherit;
+  font-size: 22px;
+}
+.picture-edit > svg {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  background: rgba(0, 0, 0, 0.68);
+  padding: 4px;
+  border-radius: 6px;
+  font-size: 22px;
+}
+.playlist-item-name {
+  background: none;
+  border: none;
+  text-align: left;
+  gap: 10px;
+}
+.mlib-row-icon:has(.playlist-picture) {
+  width: 40px;
+  height: 40px;
+  background: none;
+}
+.mlib-row-icon .playlist-picture {
+  width: 40px;
+}
+.sidebar-toggle {
+  display: none;
+}
+@media (max-width: 900px) {
+  .playlist-page .hero-copy:has(.picture-edit) {
+    display: grid;
+    grid-template-columns: 44px 52px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: center;
+  }
+  .playlist-page .hero-top:has(.picture-edit) {
+    display: contents;
+  }
+  .hero-top:has(.picture-edit) :is(.playlist-back-btn, .picture-edit) {
+    grid-row: 1/3;
+  }
+  .picture-edit .playlist-picture {
+    width: 52px;
+  }
+  .hero-top:has(.picture-edit) .hero-actions {
+    grid-column: 1/-1;
+    grid-row: 3;
+    gap: 8px;
+    margin: 10px 0 0 4px;
+  }
+  .hero-top:has(.picture-edit) h1 {
+    font-size: 21px;
+    line-height: 1.25;
+    margin-left: 4px;
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .playlist-page .hero-copy:has(.picture-edit) > p.library-summary {
+    grid-column: 3;
+    grid-row: 2;
+    padding-left: 4px;
+    margin: 2px 0 0;
+    font-weight: 400;
+    font-size: 13px;
+  }
+  .playlist-item-name {
+    font: inherit;
+  }
+}

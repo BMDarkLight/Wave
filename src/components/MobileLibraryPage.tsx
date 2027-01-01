@@ -13,6 +13,7 @@
 // instead of being split between the tabs and a drawer.
 
 import type { ReactNode } from "react";
+import PlaylistPicture from "./PlaylistPicture";
 import PullToRefresh from "./PullToRefresh";
 import {
   BiAlbum,
@@ -22,7 +23,6 @@ import {
   BiHistory,
   BiImport,
   BiDevices,
-  BiListUl,
   BiMusic,
   BiPlus,
   BiSolidHeart,
@@ -290,7 +290,7 @@ export default function MobileLibraryPage({
             userPlaylists.map((playlist) => (
               <Row
                 key={playlist.id}
-                icon={playlist.peer_source_id ? <BiDevices /> : <BiListUl />}
+                icon={<PlaylistPicture playlist={playlist} />}
                 tone={playlist.peer_source_id ? "devices" : undefined}
                 deviceHue={
                   playlist.peer_source_id ? deviceHue(playlist.id) : undefined

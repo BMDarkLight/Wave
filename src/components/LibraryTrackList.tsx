@@ -38,6 +38,7 @@ import {
   BiTrash,
   BiX,
 } from "react-icons/bi";
+import PlaylistPicture from "./PlaylistPicture";
 import Artwork from "./Artwork";
 import VirtualizedList from "./VirtualizedList";
 import ContextMenu, { type ContextMenuAnchor } from "./ContextMenu";
@@ -117,6 +118,7 @@ export default function LibraryTrackList({
   onOpenAddFromLibrary,
   onOpenAddTrackMenu,
   onClearPlaylist,
+  onPicture,
   onRenamePlaylist,
   onExportPlaylist,
   onDeletePlaylist,
@@ -172,6 +174,7 @@ export default function LibraryTrackList({
   onOpenAddFromLibrary: () => void;
   onOpenAddTrackMenu: () => void;
   onClearPlaylist: () => void;
+  onPicture: (id: string, reset: boolean) => void;
   onRenamePlaylist: (id: string, currentName: string) => void;
   onExportPlaylist: (id: string, name: string) => void;
   onDeletePlaylist: (id: string) => void;
@@ -279,6 +282,17 @@ export default function LibraryTrackList({
           >
             <BiChevronLeft />
           </button>
+          {ownPlaylist && !mainSearchOpen && !mainSearchQuery.trim() && (
+            <button
+              type="button"
+              className="picture-edit"
+              title="Choose playlist picture"
+              onClick={() => onPicture(ownPlaylist.id, false)}
+            >
+              <PlaylistPicture key={ownPlaylist.id} playlist={ownPlaylist} />
+              <BiImage />
+            </button>
+          )}
           <h1>
             {mainSearchQuery.trim()
               ? "Search"
@@ -499,6 +513,23 @@ export default function LibraryTrackList({
                 anchor={playlistMenu}
                 onClose={() => setPlaylistMenu(null)}
               >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={fromMenu(() => onPicture(ownPlaylist.id, false))}
+                >
+                  <BiImage />{" "}
+                  {ownPlaylist.picture ? "Change picture" : "Choose picture"}
+                </button>
+                {ownPlaylist.picture && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={fromMenu(() => onPicture(ownPlaylist.id, true))}
+                  >
+                    <BiSync /> Use album covers
+                  </button>
+                )}
                 {canSort && (
                   <button
                     type="button"
@@ -573,7 +604,7 @@ export default function LibraryTrackList({
               : playlist.length
                 ? filter.trim()
                   ? `${shownRows.length} of ${playlist.length} tracks`
-                  : `${playlist.length} tracks in this playlist`
+                  : `${playlist.length.toLocaleString()} ${playlist.length === 1 ? "track" : "tracks"}`
                 : isLoadingPlaylist
                   ? "Loading tracks…"
                   : "No tracks in this playlist"}

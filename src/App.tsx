@@ -70,6 +70,8 @@ import {
   updateTrackMetadata,
   showMiniPlayer,
   selectAudioFile,
+  selectCoverImage,
+  setPlaylistPicture,
   selectAudioFolder,
   selectMediaFolder,
   openDropped,
@@ -3054,6 +3056,21 @@ function App() {
               mainSearchInputRef={mainSearchInputRef}
               mainSearchResultsSubtitle={mainSearchResultsSubtitle}
               mainSearchResultsPanel={mainSearchResultsPanel}
+              onPicture={async (id, reset) => {
+                try {
+                  const path = reset ? null : await selectCoverImage();
+                  if (!reset && !path) return;
+                  await setPlaylistPicture(id, path);
+                  await loadPlaylists();
+                } catch (error) {
+                  setError(
+                    formatInvokeError(
+                      error,
+                      "Couldn't change the playlist picture",
+                    ),
+                  );
+                }
+              }}
               selectedPlaylist={selectedPlaylist}
               playlist={playlist}
               sortedPlaylist={sortedPlaylist}
