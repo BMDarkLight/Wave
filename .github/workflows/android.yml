@@ -16,7 +16,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  release-state:
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.check.outputs.published }}
+    steps:
+      - id: check
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          published=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --slurp | \
+            jq -r 'any(.[][]; .tag_name == env.TAG and .draft == false)')
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+
   build-android:
+    needs: release-state
+    if: needs.release-state.outputs.published != 'true'
     name: Build Android (${{ matrix.arch }})
     runs-on: ubuntu-latest
     strategy:
