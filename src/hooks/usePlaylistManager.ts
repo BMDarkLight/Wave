@@ -97,7 +97,9 @@ export function usePlaylistManager({
   selectedPlaylistIdRef: { current: string | null };
 }) {
   // Album / artist browse stack (artist → album nests correctly for back)
-  const [browseStack, setBrowseStack] = useState<BrowsePage[]>([]);
+  const [browseStack, setBrowseStack] = useState<
+    (BrowsePage & { returnQuery?: string })[]
+  >([]);
   const browseTop = browseStack[browseStack.length - 1] ?? null;
   const viewingAlbum =
     browseTop?.kind === "album"
@@ -112,10 +114,10 @@ export function usePlaylistManager({
   // Each album or artist opened goes on top of the stack, so back walks
   // through them in reverse however deep they were stacked. The tabs and
   // the Library rows clear the stack first, so those start fresh.
-  const pushBrowsePage = (page: BrowsePage) => {
+  const pushBrowsePage = (page: BrowsePage & { returnQuery?: string }) => {
     setBrowseStack((stack) => {
       const top = stack[stack.length - 1];
-      if (top && samePage(top, page)) return stack;
+      if (top && !page.returnQuery && samePage(top, page)) return stack;
       return [...stack, page].slice(-MAX_BROWSE_DEPTH);
     });
   };
@@ -133,7 +135,10 @@ export function usePlaylistManager({
   };
   /** Swap the page on top, for when it was renamed while open. */
   const replaceBrowsePage = (page: BrowsePage) => {
-    setBrowseStack((stack) => [...stack.slice(0, -1), page]);
+    setBrowseStack((stack) => [
+      ...stack.slice(0, -1),
+      { ...page, returnQuery: stack[stack.length - 1]?.returnQuery },
+    ]);
   };
   const browseBack = () => {
     setBrowseStack((stack) => stack.slice(0, -1));
@@ -372,6 +377,7 @@ export function usePlaylistManager({
 
   return {
     browseStack,
+    pushBrowsePage,
     viewingAlbum,
     viewingArtist,
     viewingOnline,

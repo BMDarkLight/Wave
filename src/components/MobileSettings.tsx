@@ -10,6 +10,7 @@
 
 // Settings page: media source folders, playlist management, equalizer,
 // crossfade, audio output (desktop/non-Android), and app reset.
+import { useBackLayer } from "../utils/backLayers";
 import {
   useEffect,
   useId,
@@ -471,6 +472,11 @@ export default function MobileSettings({
   const [onlinePlayError, setOnlinePlayError] = useState<string | null>(null);
   const [onlinePlayNotice, setOnlinePlayNotice] = useState<string | null>(null);
   // Desktop only; stays null on Android, which has no close button.
+  useBackLayer(choosingSource, () => setChoosingSource(false));
+  useBackLayer(askingOnlinePlay, () => setAskingOnlinePlay(false));
+  useBackLayer(resetConfirming, () => {
+    if (!resetting) setResetConfirming(false);
+  });
   const [closeAction, setCloseActionState] = useState<CloseAction | null>(null);
 
   const refreshMediaFolders = () => {

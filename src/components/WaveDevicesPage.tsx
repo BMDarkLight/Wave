@@ -8,6 +8,7 @@
  * https://github.com/BMDarkLight/Wave
  */
 
+import { useBackLayer } from "../utils/backLayers";
 import { useState } from "react";
 import {
   BiChevronLeft,
@@ -91,6 +92,13 @@ export default function WaveDevicesPage({
   const [typing, setTyping] = useState(false);
   const on = sourceSettings.remote_sources_enabled;
 
+  useBackLayer(
+    on && mode === "wifi" && expanded !== null,
+    () => setExpanded(null),
+    "page",
+  );
+  useBackLayer(on && mode === "wifi" && typing, () => setTyping(false), "page");
+  useBackLayer(unpair !== null, () => setUnpair(null));
   const run = async (
     id: string,
     work: () => Promise<void>,

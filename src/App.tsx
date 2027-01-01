@@ -128,6 +128,7 @@ import { useMobileOverlays } from "./hooks/useMobileOverlays";
 import { usePlaylistManager } from "./hooks/usePlaylistManager";
 import { usePlaybackController } from "./hooks/usePlaybackController";
 import { useMediaImport } from "./hooks/useMediaImport";
+import { useBackLayer } from "./utils/backLayers";
 import { useAndroidBackTrap } from "./hooks/useAndroidBackTrap";
 import { armDragDismissGhostClickGuard } from "./hooks/useDragDismiss";
 import { useSoftKeyboard } from "./hooks/useSoftKeyboard";
@@ -266,7 +267,8 @@ function App() {
     openOnlineArtist,
     openOnlineAlbum,
     replaceBrowsePage,
-    browseBack,
+    browseBack: popBrowse,
+    pushBrowsePage,
     clearBrowse,
     showClearConfirm,
     setShowClearConfirm,
@@ -761,7 +763,6 @@ function App() {
   const handleOpenMobilePlayer = () => {
     if (!currentTrack) return;
     setMobileNavOpen(false);
-    closeMainSearch();
     setShowQueue(false);
     setShowDeviceList(false);
     setLyricsPanelTrack(null);
@@ -2047,6 +2048,16 @@ function App() {
     }
   };
 
+  const browseBack = () => {
+    const query = browseStack[browseStack.length - 1]?.returnQuery;
+    popBrowse();
+    if (query) {
+      setMainSearchQuery(query);
+      openMainSearch();
+    }
+  };
+  const [onboarding, setOnboarding] = useState(false);
+
   // ── Hardware/OS back button ─────────────────────────────────────────────
   // Push one history entry per navigation layer (album + now playing = two
   // backs to reach home). Transient overlays (menus, dialogs) add layers too.
@@ -2054,9 +2065,13 @@ function App() {
   const { showExitToast } = useAndroidBackTrap({
     androidHost,
     androidHostRef,
-    showFolderSetup,
+    showFolderSetup:
+      showFolderSetup &&
+      !onboarding &&
+      androidHost &&
+      sourceSettings.sourcing_chosen,
     skipFolderSetup,
-    showImportProgress: importProgress !== null,
+    showImportProgress: importProgress !== null && !onboarding,
     closeImportProgress,
     menuTrackPath,
     closeTrackContextMenu,
@@ -2103,19 +2118,18 @@ function App() {
     closeMainSearch,
     browseStackLength: browseStack.length,
     browseBack,
-    libraryDepth:
-      !isMobileLayout() || viewingAlbum || viewingArtist || viewingOnline
-        ? 0
-        : mainView === "library" || mainView === "stats"
-          ? 1
-          : mainView === "playlist" ||
-              mainView === "recently_played" ||
-              mainView === "most_played" ||
-              mainView === "devices" ||
-              mainView === "albums" ||
-              mainView === "artists"
-            ? 2
-            : 0,
+    libraryDepth: !isMobileLayout()
+      ? 0
+      : mainView === "library" || mainView === "stats"
+        ? 1
+        : mainView === "playlist" ||
+            mainView === "recently_played" ||
+            mainView === "most_played" ||
+            mainView === "devices" ||
+            mainView === "albums" ||
+            mainView === "artists"
+          ? 2
+          : 0,
     goLibrary,
     goHome,
   });
@@ -2161,7 +2175,6 @@ function App() {
 
   // First run, and after a reset: the onboarding screen, which stays up
   // until its fade-out is over even though the answer is saved before.
-  const [onboarding, setOnboarding] = useState(false);
   useEffect(() => {
     if (!sourceSettings.sourcing_chosen) setOnboarding(true);
   }, [sourceSettings.sourcing_chosen]);
@@ -2297,15 +2310,15 @@ function App() {
     [downloadSourceHit, loadPlaylists],
   );
 
-  // Opening a collection from search leaves search: closeMainSearch clears the
-  // query, so the browse page it pushes is what the user lands on.
+  // Keep the query on the exact browse entry that replaced mobile search.
+  const returnQuery = onMobileSearchPage ? mainSearchQuery : undefined;
   const openArtistFromSearch = (name: string) => {
     closeMainSearch();
-    openArtistPage(name);
+    pushBrowsePage({ kind: "artist", name, returnQuery });
   };
   const openAlbumFromSearch = (name: string, albumArtist: string | null) => {
     closeMainSearch();
-    openAlbumPage(name, albumArtist);
+    pushBrowsePage({ kind: "album", name, albumArtist, returnQuery });
   };
 
   // The menu of an online result, wherever it is listed.
@@ -2313,16 +2326,28 @@ function App() {
     track: SourceTrack;
     anchor: ContextMenuAnchor;
   } | null>(null);
+  useBackLayer(!!sourceMenu, () => setSourceMenu(null));
+  useBackLayer(!!couplingTrack, () => setCouplingTrack(null));
+  useBackLayer(!!mashupStart, () => setMashupStart(null));
+  useBackLayer(!!waveShareTarget, () => {
+    if (!waveShareBusy) setWaveShareTarget(null);
+  });
   const openSourceMenu = (track: SourceTrack, anchor: ContextMenuAnchor) =>
     setSourceMenu({ track, anchor });
   // Like a library page opened from search, an online one leaves search.
   const goToOnlineArtist = (provider: string, id: string, name: string) => {
     closeMainSearch();
-    openOnlineArtist(provider, id, name);
+    pushBrowsePage({ kind: "online-artist", provider, id, name, returnQuery });
   };
   const goToOnlineAlbum = (provider: string, id: string, title: string) => {
     closeMainSearch();
-    openOnlineAlbum(provider, id, title);
+    pushBrowsePage({
+      kind: "online-album",
+      provider,
+      id,
+      name: title,
+      returnQuery,
+    });
   };
 
   // A song streamed from an online catalog has no library artist or album

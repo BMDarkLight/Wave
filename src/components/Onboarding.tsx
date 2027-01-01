@@ -8,6 +8,7 @@
  * https://github.com/BMDarkLight/Wave
  */
 
+import { useBackLayer } from "../utils/backLayers";
 import { useEffect, useState } from "react";
 import { BiFolderOpen } from "react-icons/bi";
 import SourcingChoice from "./SourcingChoice";
@@ -94,6 +95,10 @@ export default function Onboarding({
     setStep("sourcing");
   };
 
+  useBackLayer(!leaving && step !== "welcome", () => {
+    if (step === "importing") onLeaveImport();
+    setStep(steps[Math.max(0, at - 1)]);
+  });
   const finish = () => {
     onFinish(outside);
     if (!animate) {

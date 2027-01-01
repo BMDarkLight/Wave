@@ -12,7 +12,7 @@
 // a search field, sign up here while they are open so the hardware back
 // button closes them before it leaves the page.
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 /**
  * "popup" is anything floating over the page (menus, cards, dialogs) and is
@@ -44,14 +44,14 @@ export const openBackLayers = (level: BackLayerLevel): number =>
   layers.filter((layer) => layer.level === level).length;
 
 /**
- * Close the most recently opened layer of `level`. It leaves the list at
- * once, so a second quick back press goes to the next one down.
+ * Close the most recently opened layer of `level`. Keep the registration
+ * until the UI closes. A wizard can step back without closing, and a busy
+ * dialog may have to stay open until a save finishes.
  */
 export const closeTopBackLayer = (level: BackLayerLevel): boolean => {
   for (let i = layers.length - 1; i >= 0; i--) {
     const layer = layers[i];
     if (layer.level !== level) continue;
-    remove(layer);
     layer.close();
     return true;
   }
@@ -77,7 +77,7 @@ export function useBackLayer(
   const closeRef = useRef(close);
   closeRef.current = close;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const layer: Layer = { level, close: () => closeRef.current() };
     layers.push(layer);

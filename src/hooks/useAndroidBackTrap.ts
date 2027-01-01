@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { exitApp } from "../utils/player";
 import {
   closeTopBackLayer,
@@ -170,7 +171,8 @@ export function useAndroidBackTrap({
     showAddFromLibrary,
     deletePlaylistConfirm,
     addToPlaylistTrack,
-    mobilePlayerSubView: mobilePlayerView !== "cover",
+    mobilePlayerSubView:
+      mobilePlayerOpen && !mobilePlayerClosing && mobilePlayerView !== "cover",
     rightPanelOpen,
     // Closing counts as dismissed so history can shrink during the exit anim.
     mobilePlayerOpen: mobilePlayerOpen && !mobilePlayerClosing,
@@ -193,7 +195,8 @@ export function useAndroidBackTrap({
     showAddFromLibrary,
     deletePlaylistConfirm,
     addToPlaylistTrack,
-    mobilePlayerSubView: mobilePlayerView !== "cover",
+    mobilePlayerSubView:
+      mobilePlayerOpen && !mobilePlayerClosing && mobilePlayerView !== "cover",
     rightPanelOpen,
     mobilePlayerOpen: mobilePlayerOpen && !mobilePlayerClosing,
     mobileSettingsOpen: mobileSettingsOpen && !mobileSettingsClosing,
@@ -236,7 +239,8 @@ export function useAndroidBackTrap({
     // as soon as it has no history to go back to, so waiting for `isAndroid()`
     // left a window where an early back press quit the app instead of showing
     // the exit gate. The extra entry is harmless on other platforms.
-    return countHistoryLayers() + 1;
+    // Chromium limits the session history. Refill the guard as deep stacks unwind.
+    return Math.min(32, countHistoryLayers() + 1);
   };
 
   // Closes whichever overlay is "on top" — context menus first, then sheets /
@@ -502,7 +506,11 @@ export function useAndroidBackTrap({
 
       trapDepthRef.current = Math.max(0, trapDepthRef.current - 1);
 
-      if (closeTopOverlayRef.current()) {
+      // Commit the dismissal before another Back can target the same layer.
+      // A nested step or a busy dialog can keep the same layer registered.
+      const handled = flushSync(() => closeTopOverlayRef.current());
+      if (handled) {
+        reconcileHistoryRef.current();
         clearExitPrompt();
         return;
       }

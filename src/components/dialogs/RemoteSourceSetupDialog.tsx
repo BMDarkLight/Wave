@@ -8,6 +8,7 @@
  * https://github.com/BMDarkLight/Wave
  */
 
+import { useBackLayer } from "../../utils/backLayers";
 import { useEffect, useRef, useState } from "react";
 import { formatInvokeError } from "../../utils/errors";
 import {
@@ -140,6 +141,7 @@ export default function RemoteSourceSetupDialog({
   onDone?: () => void;
 }) {
   const reauthorizing = reauthorizeSourceId != null;
+  useBackLayer(true, onClose);
   const [step, setStep] = useState<Step>(() =>
     firstStep(reauthorizing, reauthorizeMethod),
   );

@@ -8,6 +8,7 @@
  * https://github.com/BMDarkLight/Wave
  */
 
+import { useBackLayer } from "../utils/backLayers";
 import { useEffect, useState } from "react";
 import { BiCloud, BiTrash } from "react-icons/bi";
 import { formatRelativeTime } from "../utils/format";
@@ -51,7 +52,9 @@ export default function RemoteSourceList() {
     {},
   );
   const [reauthorize, setReauthorize] = useState<RemoteSource | null>(null);
+
   const [removing, setRemoving] = useState<RemoteSource | null>(null);
+  useBackLayer(removing !== null, () => setRemoving(null));
 
   useEffect(() => {
     let cancelled = false;

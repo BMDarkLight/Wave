@@ -8,6 +8,7 @@
  * https://github.com/BMDarkLight/Wave
  */
 
+import { useBackLayer } from "../utils/backLayers";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { BiCheck, BiChevronDown } from "react-icons/bi";
 import ContextMenu, { type ContextMenuAnchor } from "./ContextMenu";
@@ -96,6 +97,7 @@ export default function Select({
     button.current?.focus();
   };
 
+  useBackLayer(isOpen, close);
   const choose = (next: string) => {
     close();
     if (next === value) {
