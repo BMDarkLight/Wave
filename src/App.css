@@ -11490,3 +11490,40 @@ button.stats-rank-row:hover {
     font-size: 14px;
   }
 }
+
+.search-recent {
+  padding: 12px 24px;
+}
+.search-recent h2 {
+  font-size: 18px;
+  margin-bottom: 12px;
+  letter-spacing: -0.02em;
+}
+.search-recent div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.search-recent button {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 16px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  color: var(--text);
+  background: rgba(var(--ink), 0.06);
+  font-size: 14px;
+}
+.search-recent button:active {
+  background: rgba(var(--ink), 0.14);
+}
+
+.library-search-bar:focus-within,
+.msearch-field:focus-within {
+  box-shadow: 0 0 0 2px rgba(var(--ink), 0.6);
+}
+.library-search-bar .library-search-input:focus-visible,
+.msearch-field .library-search-input:focus-visible {
+  outline: none;
+}

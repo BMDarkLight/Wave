@@ -11,7 +11,8 @@
 // The Search tab on the narrow layout: a page with the search field at the
 // top and the same results the desktop search shows beneath it.
 
-import type { ReactNode, RefObject } from "react";
+import { getRecentlyPlayed } from "../utils/player";
+import { useState, useEffect, type ReactNode, type RefObject } from "react";
 import { BiSearch, BiX } from "react-icons/bi";
 
 interface MobileSearchPageProps {
@@ -27,6 +28,22 @@ export default function MobileSearchPage({
   onQueryChange,
   results,
 }: MobileSearchPageProps) {
+  const [artists, setArtists] = useState<string[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void getRecentlyPlayed(24)
+      .then((tracks) => {
+        if (cancelled) return;
+        const names = tracks
+          .map((track) => track.artist?.trim())
+          .filter((name): name is string => !!name);
+        setArtists([...new Set(names)].slice(0, 8));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   return (
     <main className="main-content mobile-search-page">
       <div className="msearch-header">
@@ -62,6 +79,21 @@ export default function MobileSearchPage({
       </div>
       {query.trim() ? (
         results
+      ) : artists.length ? (
+        <section className="search-recent">
+          <h2>Recent artists</h2>
+          <div>
+            {artists.map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => onQueryChange(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </section>
       ) : (
         <p className="msearch-hint">
           Find anything in your library, even a line from the lyrics.
