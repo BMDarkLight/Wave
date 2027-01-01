@@ -248,7 +248,6 @@ function App() {
     }
   };
 
-  const [compactSidebar, setCompactSidebar] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [androidHost, setAndroidHost] = useState(false);
   const androidHostRef = useRef(false);
@@ -1032,6 +1031,8 @@ function App() {
   const {
     dragging,
     sidebarWidth,
+    compactSidebar,
+    setCompactSidebar,
     rightPanelWidth,
     setRightPanelWidth,
     rightPanelOpen,
@@ -2678,10 +2679,7 @@ function App() {
           className={`app-container${compactSidebar ? " compact-sidebar" : ""}${dragging ? " resizing" : ""}${mobileNavOpen ? " nav-open" : ""}${rightPanelOpen || rightPanelClosing ? " panel-open" : ""}${rightPanelClosing ? " panel-closing" : ""}${mobilePlayerOpen && currentTrack && !mobilePlayerClosing ? " now-playing-open" : ""}`}
           style={
             {
-              "--sidebar-width":
-                compactSidebar && !isMobileLayout()
-                  ? "74px"
-                  : `${sidebarWidth}px`,
+              "--sidebar-width": `${sidebarWidth}px`,
               "--panel-size": `${rightPanelWidth}px`,
               "--right-panel-width":
                 rightPanelOpen || rightPanelClosing

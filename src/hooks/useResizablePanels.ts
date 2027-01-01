@@ -11,6 +11,9 @@
 import { lessMotion } from "../utils/appearance";
 import { useEffect, useRef, useState } from "react";
 
+const railWidth = 74;
+const minimumWidth = 180;
+
 /** Sidebar/right-panel widths, drag-to-resize, and the delayed-close
  * animation used when the right panel (queue/lyrics/device list) closes. */
 export function useResizablePanels({
@@ -24,7 +27,9 @@ export function useResizablePanels({
   onCloseDeviceList: () => void;
   onCloseLyrics: () => void;
 }) {
-  const [sidebarWidth, setSidebarWidth] = useState(252);
+  const [expandedWidth, setExpandedWidth] = useState(252);
+  const [compactSidebar, setCompactSidebar] = useState(false);
+  const sidebarWidth = compactSidebar ? railWidth : expandedWidth;
   const [rightPanelWidth, setRightPanelWidth] = useState(320);
   const [rightPanelClosing, setRightPanelClosing] = useState(false);
   const rightPanelClosingRef = useRef(false);
@@ -116,9 +121,13 @@ export function useResizablePanels({
       }
       const dx = e.clientX - dragStartRef.current.x;
       if (dragging === "sidebar") {
-        setSidebarWidth(
-          Math.max(180, Math.min(400, dragStartRef.current.width + dx)),
-        );
+        const width = dragStartRef.current.width + dx;
+        // Different snap points prevent oscillation near the boundary.
+        if (width <= 132) setCompactSidebar(true);
+        if (width >= 154) {
+          setCompactSidebar(false);
+          setExpandedWidth(Math.max(minimumWidth, Math.min(400, width)));
+        }
       } else {
         setRightPanelWidth(
           clampRightPanelWidth(dragStartRef.current.width - dx),
@@ -153,7 +162,8 @@ export function useResizablePanels({
 
   return {
     sidebarWidth,
-    setSidebarWidth,
+    compactSidebar,
+    setCompactSidebar,
     rightPanelWidth,
     setRightPanelWidth,
     rightPanelOpen: panelOpen,

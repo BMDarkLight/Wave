@@ -12144,8 +12144,19 @@ button.stats-rank-row:hover {
     width: 1px;
     clip-path: inset(50%);
   }
-  .compact-sidebar .drag-handle-sidebar {
-    pointer-events: none;
+  .drag-handle-sidebar::after {
+    content: "";
+    display: block;
+    height: 100%;
+    width: 2px;
+    margin: auto;
+    background: rgba(var(--ink), 0.25);
+    opacity: 0;
+    transition: opacity 0.16s ease;
+  }
+  .drag-handle-sidebar:hover::after,
+  .drag-handle-sidebar:active::after {
+    opacity: 1;
   }
   .app-container.panel-closing {
     grid-template-columns:
