@@ -10,6 +10,8 @@
 
 import {
   useContext,
+  useLayoutEffect,
+  useRef,
   useMemo,
   useState,
   type CSSProperties,
@@ -269,9 +271,46 @@ export default function LibraryTrackList({
     setFiltering(false);
   };
 
+  const showArt = !!ownPlaylist && !mainSearchOpen && !mainSearchQuery.trim();
+  const page = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const root = page.current!;
+    const header = root.querySelector<HTMLElement>(".playlist-heading")!;
+    const space = root.querySelector<HTMLElement>(".cover-space");
+    let distance = 0;
+    let previous = -1;
+    const update = () => {
+      const y = Math.max(0, root.scrollTop);
+      const progress = distance ? Math.min(1, y / distance) : 1;
+      if (progress !== previous) {
+        header.style.setProperty("--fold", String(progress));
+        previous = progress;
+      }
+      header.classList.toggle("is-pinned", y > distance + 48);
+      header.classList.toggle("at-top", y <= distance);
+    };
+    const measure = () => {
+      distance = space?.offsetHeight ?? 0;
+      root.style.setProperty("--heading-height", header.offsetHeight + "px");
+      update();
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    if (space) observer.observe(space);
+    measure();
+    root.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      root.removeEventListener("scroll", update);
+    };
+  }, [showArt]);
+
   return (
-    <main className="main-content playlist-page">
-      <div className="hero-copy">
+    <main ref={page} className="main-content playlist-page track-page">
+      {showArt && <div aria-hidden className="cover-space" />}
+      <div
+        className={`hero-copy playlist-heading${showArt ? " with-cover" : ""}`}
+      >
         <div className="hero-top">
           <button
             className="mlib-icon-btn playlist-back-btn"
@@ -282,7 +321,7 @@ export default function LibraryTrackList({
           >
             <BiChevronLeft />
           </button>
-          {ownPlaylist && !mainSearchOpen && !mainSearchQuery.trim() && (
+          {ownPlaylist && showArt && (
             <button
               type="button"
               className="picture-edit"
