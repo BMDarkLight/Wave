@@ -83,6 +83,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="1.5.1" date="2027-01-02">
+      <description>
+        <p>Keep your place on Home, browse playlists with sticky headers and open albums or artists directly from Now Playing while searching.</p>
+      </description>
+    </release>
     <release version="1.5.0" date="2027-01-01">
       <description>
         <p>Collapse the sidebar, pick a playlist picture or let album covers rotate, and replay recent tracks from Home.</p>
