@@ -62,8 +62,8 @@ Wave installs as a normal desktop app and puts a `wave` command on your `PATH`.
 
 | Platform    | Install                                                         |
 | ----------- | --------------------------------------------------------------- |
-| Debian/Ubuntu | `sudo apt install ./Wave_1.5.0_amd64.deb`                      |
-| Fedora/RHEL | `sudo dnf install ./Wave-1.5.0-1.x86_64.rpm`                     |
+| Debian/Ubuntu | `sudo apt install ./Wave_1.5.1_amd64.deb`                      |
+| Fedora/RHEL | `sudo dnf install ./Wave-1.5.1-1.x86_64.rpm`                     |
 | Arch        | `yay -S wave-music-player-bin`                                   |
 | Flatpak     | `flatpak install app.bmdarklight.wave`                           |
 | AppImage    | download, `chmod +x`, run                                        |
@@ -103,8 +103,13 @@ recommendations, skipping tracks that are offline. Use the arrows beside a
 shelf on desktop or swipe across the covers on a phone.
 
 **Recently played** lets you replay a song or use its menu to queue it.
-On desktop, click the sidebar icon next to Wave to switch between full
-navigation and a compact strip of icons and playlist artwork.
+Returning to Home keeps your place in the shelves. Click the sidebar toggle
+beside the centered logo to switch between full navigation and a compact strip
+of icons and playlist artwork. You can also drag the divider inward to collapse
+the sidebar or outward to expand it. Drag the top edge to move the window.
+
+Desktop headings shrink as you scroll. The frosted background fades into the
+page below. Turn off glass effects in Settings to remove the blur.
 
 The interface screenshots use a sample library and simulated catalog results.
 
@@ -361,7 +366,9 @@ backup, and restore a lyrics backup into matching library tracks later.
 
 <img src="docs/screenshots/desktop-equalizer.png" alt="Equalizer, crossfade and gapless controls" width="100%">
 
-On Android, tap **Sound** in Now Playing to adjust the equalizer and playback speed.
+On Android, tap the sliders in **Now Playing** to adjust the equalizer and
+playback speed. If you opened the player over Search, tap the artist or album
+to browse it. Back returns to your search with the query intact.
 
 <img src="docs/screenshots/android-eq.png" alt="Android: Bass, treble, speed and equalizer" width="30%">
 
@@ -372,6 +379,10 @@ picture**. Wave saves a thumbnail locally, so moving the original file is safe.
 To return to the carousel, choose **Use album covers**. Wave cycles through up
 to four distinct covers in playlist order. Turning off animations or reducing
 motion keeps the first cover still.
+
+As you scroll, the large cover fades into a thumbnail beside the playlist name.
+Scroll farther and the compact header keeps the title and controls in reach.
+On desktop the column headings stay visible so you can sort from anywhere in the list.
 
 <img src="docs/screenshots/desktop-playlist.png" alt="Playlist artwork with the desktop sidebar collapsed" width="100%">
 
