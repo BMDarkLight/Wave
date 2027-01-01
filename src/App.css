@@ -26,7 +26,7 @@
   --on-green: #000;
   --text: #fff;
   --muted: #b3b3b3;
-  --quiet: #737373;
+  --quiet: #999;
   --ink: 255, 255, 255;
   --well: 0, 0, 0;
   --glass-bar: 12, 12, 12;
@@ -76,7 +76,7 @@
   --on-green: #fff;
   --text: #121212;
   --muted: #5c5c62;
-  --quiet: #8a8a90;
+  --quiet: #696970;
   --ink: 0, 0, 0;
   --well: 255, 255, 255;
   --glass-bar: 250, 250, 250;
@@ -302,6 +302,7 @@ input:disabled {
 }
 
 .sidebar-pin-icon {
+  order: -1;
   flex-shrink: 0;
   display: grid;
   place-items: center;
@@ -437,6 +438,7 @@ input:disabled {
     max-width 0.16s ease;
 }
 
+.playlist-item:focus-within .playlist-item-actions,
 .playlist-item:hover .playlist-item-actions,
 .playlist-item.active .playlist-item-actions {
   max-width: 120px;
@@ -11378,5 +11380,69 @@ button.stats-rank-row:hover {
       );
     mask-image: linear-gradient(to right, transparent, black 45%);
     pointer-events: none;
+  }
+}
+
+:where(button, a, [tabindex], input, select, textarea):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+.track-play {
+  background: transparent;
+  display: block;
+  max-width: 100%;
+  text-align: left;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.track-play:focus-visible {
+  text-decoration: underline;
+}
+.track-duration,
+.playlist-item-count,
+.volume-percent {
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 901px) {
+  .brand-mark {
+    justify-content: flex-start;
+    padding-inline: 18px;
+    font-size: 19px;
+  }
+  .sidebar-pin {
+    font-weight: 500;
+    color: var(--muted);
+    min-height: 38px;
+  }
+  .sidebar-pin.active {
+    font-weight: 700;
+    background: rgba(var(--ink), 0.12);
+  }
+  .sidebar-pin:hover {
+    color: var(--text);
+  }
+  .sidebar-pin.active,
+  .track-item.active {
+    box-shadow: inset 3px 0 var(--text);
+  }
+  .track-item:focus-within .track-duration {
+    opacity: 0;
+  }
+  .track-list-compact .track-item:focus-within .track-duration {
+    opacity: 1;
+  }
+  .track-item:focus-within {
+    background: rgba(var(--ink), 0.08);
+  }
+  .track-thumb {
+    border-radius: 7px;
+  }
+  .brand-mark,
+  .sidebar-pins,
+  .playlist-section,
+  .sidebar-settings-btn {
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 1px var(--line);
   }
 }

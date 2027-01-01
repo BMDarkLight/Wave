@@ -100,7 +100,7 @@ export default function Sidebar({
   return (
     <aside className="sidebar">
       <div className="brand-mark">
-        <img src={trayTemplate} alt="Wave" className="brand-logo" />
+        <img src={trayTemplate} alt="" className="brand-logo" /> Wave
         {isScanningFolder ? (
           <span
             className="brand-sync-spinner"

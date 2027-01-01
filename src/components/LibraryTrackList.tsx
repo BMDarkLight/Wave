@@ -823,10 +823,24 @@ export default function LibraryTrackList({
                         )}
                       </span>
                       <div>
-                        <div className="track-name">
+                        <button
+                          type="button"
+                          className="track-name track-play"
+                          aria-label={
+                            unavailable
+                              ? getTrackTitle(track) + ", " + unavailable
+                              : "Play " + getTrackTitle(track)
+                          }
+                          title={unavailable ?? getTrackTitle(track)}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (unavailable) onUnavailableTrack(unavailable);
+                            else onPlayTrack(index);
+                          }}
+                        >
                           {getTrackTitle(track)}
                           <RemoteBadge track={track} />
-                        </div>
+                        </button>
                         <div className="track-meta">
                           <button
                             className="track-meta-link"
