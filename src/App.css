@@ -12633,17 +12633,77 @@ button.stats-rank-row:hover {
     left: 0;
     top: 0;
   }
-  .app-container:has(.controls-right) .drag-handle-right {
-    margin-top: 32px;
+  /* Keep the window buttons on the same baseline as the page actions.
+     With a panel open its toolbar takes over the right edge. */
+  .window-strip.controls-right {
+    inset: 31px 18px auto auto;
+    width: max-content;
+    height: 32px;
+    align-items: center;
+    gap: 2px;
   }
-  .app-container:has(.controls-right) .right-panel-header {
-    padding-top: 32px;
+  .controls-right button {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    color: var(--text);
   }
-  .app-container:has(.controls-right) .main-content:not(.track-page) {
-    margin-top: 28px;
+  .controls-right::after {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: 16px;
   }
-  .app-container:has(.controls-right) .track-page {
-    margin-top: 28px;
+  .controls-right::before {
+    content: "";
+    height: 18px;
+    width: 1px;
+    background: rgba(var(--ink), 0.18);
+    margin-right: 8px;
+  }
+  .app-container:has(.controls-right):not(.panel-open)
+    .main-content
+    > :is(.home-header, .hero-copy, .browse-heading) {
+    padding-right: 144px;
+  }
+  .app-container:has(.controls-right):not(.panel-open)
+    .page-with-float-back
+    > .page-float-mashup {
+    margin-right: 144px;
+  }
+  .panel-open .window-strip.controls-right {
+    top: 16px;
+    right: 10px;
+  }
+  .app-container:has(.controls-right)
+    .right-panel-content
+    > .right-panel-header {
+    padding: 12px 128px 12px 12px;
+    gap: 4px;
+  }
+  .app-container:has(.controls-right) .right-panel-count {
+    display: none;
+  }
+  .app-container:has(.controls-right) .right-panel-header-actions {
+    gap: 0;
+  }
+  .app-container:has(.controls-right) .lyrics-close-float {
+    right: 130px;
+    top: 14px;
+  }
+  .app-container:has(.controls-right) .lyrics-panel-scroll {
+    margin-top: 62px;
+  }
+  .app-container:has(.controls-right) .lyrics-panel-cover {
+    padding-top: 0;
+  }
+  .app-container:has(.controls-right) .right-panel-header h2 {
+    font-size: 16px;
+  }
+  .app-container:has(.controls-right)
+    .track-page:not(:has(.with-cover))
+    > .playlist-heading {
+    margin-top: 0;
   }
   /* The control box, rail and its gutter use the very same grid tracks. */
   .app-container:has(.controls-native, .controls-left) .sidebar {
@@ -12679,10 +12739,22 @@ button.stats-rank-row:hover {
     :is(.mobile-now-playing, .mobile-settings-page) {
     top: 48px;
   }
+  .app-container:has(.window-strip) {
+    background: var(--content-bg);
+  }
+  .app-container:has(.window-strip) .main-content {
+    background: transparent;
+  }
   .app-container:has(.window-strip) .window-strip {
-    background: rgb(var(--glass-bar));
     height: 48px;
+    align-items: center;
+    padding-inline: 12px;
     z-index: 150;
+  }
+  .window-strip button {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
   }
 }
 
