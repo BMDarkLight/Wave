@@ -11527,3 +11527,30 @@ button.stats-rank-row:hover {
 .msearch-field .library-search-input:focus-visible {
   outline: none;
 }
+
+@media (min-width: 901px) and (max-width: 1210px) {
+  .player-bar {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 1.35fr) minmax(
+        270px,
+        1fr
+      );
+    padding-inline: 16px;
+    column-gap: 12px;
+  }
+  .player-right-row {
+    gap: 4px;
+  }
+  .player-right-row .volume {
+    flex: 1 1 100px;
+    min-width: 60px;
+  }
+  .player-right-row .status-dot {
+    display: none;
+  }
+  .player-controls {
+    gap: 6px;
+  }
+}
+.range-slider:focus-visible {
+  outline-offset: 5px;
+}

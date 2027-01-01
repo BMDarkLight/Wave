@@ -532,6 +532,7 @@ export default function MobileNowPlaying({
   const seekSlider = (
     <input
       className="range-slider"
+      aria-label="Playback position"
       type="range"
       min="0"
       max={Math.max(displayDuration, 1)}
@@ -1375,7 +1376,7 @@ export default function MobileNowPlaying({
           className="control-btn play-pause-btn mnp-play-btn"
           onClick={onPlayPause}
           type="button"
-          title="Play/Pause"
+          title={isPlaying ? "Pause" : "Play"}
         >
           {isBuffering ? (
             <span

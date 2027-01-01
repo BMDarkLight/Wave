@@ -136,6 +136,7 @@ export default function PlayerBar({
   const seekSlider = (
     <input
       className="range-slider"
+      aria-label="Playback position"
       type="range"
       min="0"
       max={Math.max(displayDuration, 1)}
@@ -325,7 +326,7 @@ export default function PlayerBar({
           className="control-btn play-pause-btn"
           onClick={onPlayPause}
           type="button"
-          title="Play/Pause"
+          title={playbackState.is_playing ? "Pause" : "Play"}
         >
           {playbackState.is_buffering ? (
             <span
@@ -445,6 +446,8 @@ export default function PlayerBar({
           </button>
           <input
             className="range-slider volume"
+            aria-label="Volume"
+            aria-valuetext={Math.round(volumeValue * 100) + "%"}
             type="range"
             min="0"
             max="1"
