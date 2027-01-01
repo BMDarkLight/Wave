@@ -2680,7 +2680,7 @@ function App() {
             {
               "--sidebar-width":
                 compactSidebar && !isMobileLayout()
-                  ? "64px"
+                  ? "74px"
                   : `${sidebarWidth}px`,
               "--panel-size": `${rightPanelWidth}px`,
               "--right-panel-width":

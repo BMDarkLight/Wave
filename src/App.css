@@ -12536,11 +12536,37 @@ button.stats-rank-row:hover {
     border: 0;
   }
   .app-container .player-bar {
-    background: var(--frame);
+    background: rgba(var(--glass-bar), 0.56);
     border: 0;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    backdrop-filter: blur(26px) saturate(1.55);
+    -webkit-backdrop-filter: blur(26px) saturate(1.55);
   }
+  .no-glass .app-container .player-bar {
+    background: var(--frame);
+  }
+  .window-strip.controls-native {
+    height: 12px;
+  }
+  .window-strip.controls-native::before {
+    content: "";
+    height: 40px;
+    position: absolute;
+    left: 0;
+    width: var(--sidebar-width);
+  }
+  .app-container:has(.controls-native) .sidebar {
+    padding-top: 44px;
+  }
+  .compact-sidebar .playlist-item {
+    justify-content: center;
+  }
+  .compact-sidebar .playlist-item-name {
+    justify-content: center;
+  }
+  .compact-sidebar .sidebar .playlist-list {
+    padding-inline: 0;
+  }
+
   .app-container .sidebar {
     padding-top: 32px;
   }
@@ -12577,7 +12603,7 @@ button.stats-rank-row:hover {
     left: 0;
     top: 0;
   }
-  .app-container:has(.controls-native, .controls-left) .sidebar {
+  .app-container:has(.controls-left) .sidebar {
     padding-top: 40px;
   }
   .app-container.compact-sidebar:has(.controls-left) .window-strip button {
