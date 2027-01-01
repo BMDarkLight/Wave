@@ -190,6 +190,8 @@ export interface PlaybackMode {
 }
 
 export interface PlaylistInfo {
+  picture?: string | null;
+  covers?: string[];
   id: string;
   profile_id: string;
   name: string;
@@ -1029,6 +1031,9 @@ export const checkMetadataWriteAccess = (paths: string[]): Promise<boolean> => {
     .then((ok) => ok ?? true)
     .catch(() => true);
 };
+
+export const setPlaylistPicture = (id: string, path: string | null) =>
+  safeInvoke<void>("set_playlist_picture", { id, path });
 
 export const selectCoverImage = async (): Promise<string | null> => {
   await tauriInitialized;

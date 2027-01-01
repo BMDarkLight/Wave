@@ -117,6 +117,14 @@ pub struct PlaylistInfo {
     pub peer_source_id: Option<String>,
 }
 
+#[derive(Serialize)]
+pub struct PlaylistPreview {
+    #[serde(flatten)]
+    pub playlist: PlaylistInfo,
+    pub picture: Option<String>,
+    pub covers: Vec<String>,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 struct PlaylistExportJson {
     format: String,
@@ -502,6 +510,7 @@ impl Library {
         ensure_local_library_tracks_view(&connection)
             .map_err(|error| format!("Failed to initialize source schema: {error}"))?;
         ensure_playlist_column(&connection, "sync_folder", "TEXT")?;
+        ensure_playlist_column(&connection, "picture", "TEXT")?;
         ensure_playlist_column(&connection, "peer_source_id", "TEXT")?;
         ensure_table_column(&connection, "artist_similar", "similar_mbid", "TEXT")?;
         ensure_table_column(
@@ -1270,6 +1279,75 @@ impl Library {
             .collect();
 
         Ok(rows)
+    }
+
+    /// Artwork belongs to the UI listing only. The CLI and exported playlists
+    /// never carry the user's local picture or cache paths.
+    pub fn playlist_previews(
+        &self,
+        profile_id: Option<String>,
+    ) -> Result<Vec<PlaylistPreview>, String> {
+        let playlists = self.list_playlists(profile_id)?;
+        let db = self.read_connection();
+        let mut art = db
+            .prepare(
+                "SELECT DISTINCT aa.thumb_path FROM playlist_tracks pt
+             JOIN tracks t ON t.id = pt.track_id
+             JOIN album_art aa ON aa.id = t.album_art_id
+             WHERE pt.playlist_id = ?1 ORDER BY pt.position LIMIT 4",
+            )
+            .map_err(|err| err.to_string())?;
+        let mut picture = db
+            .prepare("SELECT picture FROM playlists WHERE id = ?1")
+            .map_err(|err| err.to_string())?;
+        let mut result = Vec::with_capacity(playlists.len());
+        for playlist in playlists {
+            let picture: Option<String> = picture
+                .query_row([&playlist.id], |row| row.get(0))
+                .map_err(|err| err.to_string())?;
+            let mut covers = Vec::new();
+            if picture.is_none()
+                && playlist.track_count > 0
+                && !is_library_playlist_name(&playlist.name)
+                && playlist.name != "Favorites"
+            {
+                let paths = art
+                    .query_map([&playlist.id], |row| row.get::<_, String>(0))
+                    .map_err(|err| err.to_string())?;
+                for path in paths.flatten() {
+                    if let Some(path) =
+                        resolve_cover_display_path(&self.cover_root, Some(&path), None)
+                    {
+                        covers.push(path);
+                    }
+                }
+            }
+            result.push(PlaylistPreview {
+                playlist,
+                picture,
+                covers,
+            });
+        }
+        Ok(result)
+    }
+
+    pub fn set_playlist_picture(&self, id: &str, picture: Option<&str>) -> Result<(), String> {
+        let changed = self
+            .write_connection()
+            .execute(
+                "UPDATE playlists SET picture=?1 WHERE id=?2 AND name NOT IN (?3, ?4, 'Favorites')",
+                params![
+                    picture,
+                    id,
+                    LIBRARY_PLAYLIST_NAME,
+                    LEGACY_LIBRARY_PLAYLIST_NAME
+                ],
+            )
+            .map_err(|err| err.to_string())?;
+        if changed == 0 {
+            return Err("Choose a user playlist to change its picture".into());
+        }
+        Ok(())
     }
 
     // ── Playlist CRUD ────────────────────────────────────────────────────────
@@ -7120,6 +7198,29 @@ mod tests {
     }
 
     // ── Favorites ───────────────────────────────────────────────────────────
+
+    #[test]
+    fn playlist_picture_follows_rename_and_can_be_cleared() {
+        let library = open_test_library().unwrap();
+        let id = library.create_playlist("Road", None).unwrap().id;
+        let preview = || {
+            library
+                .playlist_previews(None)
+                .unwrap()
+                .into_iter()
+                .find(|p| p.playlist.id == id)
+                .unwrap()
+        };
+        assert!(preview().picture.is_none());
+        library.set_playlist_picture(&id, Some("thumb")).unwrap();
+        library.rename_playlist(&id, "Long drive").unwrap();
+        assert_eq!(preview().picture.as_deref(), Some("thumb"));
+        library.set_playlist_picture(&id, None).unwrap();
+        assert!(preview().picture.is_none());
+        assert!(library
+            .set_playlist_picture(&library.favorites_playlist_id().unwrap(), Some("thumb"))
+            .is_err());
+    }
 
     #[test]
     fn favorites_playlist_is_seeded_and_listed() {

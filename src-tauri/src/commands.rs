@@ -2774,8 +2774,29 @@ pub async fn scan_directory(directory: String) -> Result<Vec<String>, String> {
 pub async fn list_playlists(
     profile_id: Option<String>,
     library: tauri::State<'_, LibraryState>,
-) -> Result<Vec<PlaylistInfo>, String> {
-    lock_library(&library)?.list_playlists(profile_id)
+) -> Result<Vec<crate::library::PlaylistPreview>, String> {
+    lock_library(&library)?.playlist_previews(profile_id)
+}
+
+#[tauri::command]
+pub async fn set_playlist_picture(
+    id: String,
+    path: Option<String>,
+    app: tauri::AppHandle,
+    library: tauri::State<'_, LibraryState>,
+) -> Result<(), String> {
+    let picture = if let Some(path) = path {
+        Some(
+            blocking(move || {
+                let data = read_picked_image(&app, &path)?;
+                crate::cover_art::encode_cover_data_url(data, "image/jpeg")
+            })
+            .await?,
+        )
+    } else {
+        None
+    };
+    lock_library(&library)?.set_playlist_picture(&id, picture.as_deref())
 }
 
 #[tauri::command]

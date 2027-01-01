@@ -420,6 +420,7 @@ pub fn run() {
             commands::set_playlist_sync_folder,
             commands::delete_playlist,
             commands::rename_playlist,
+            commands::set_playlist_picture,
             commands::get_playlist_tracks_by_id,
             commands::search_library_tracks,
             commands::search_library,
