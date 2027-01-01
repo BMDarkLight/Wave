@@ -88,6 +88,19 @@ pub fn run() {
             // Resolve these while the Activity exists; on Android the lookup
             // cannot run once it has been destroyed.
             app_paths::warm_app_dirs(app.handle());
+            #[cfg(target_os = "linux")]
+            {
+                use gtk::prelude::GtkSettingsExt;
+                let left = gtk::Settings::default()
+                    .and_then(|settings| settings.gtk_decoration_layout())
+                    .and_then(|layout| {
+                        layout
+                            .split_once(':')
+                            .map(|(left, _)| left.contains("close"))
+                    })
+                    .unwrap_or(false);
+                app.manage(commands::LeftWindowControls(left));
+            }
             let settings = app_settings::AppSettings::load(app.handle());
 
             // Previews are session-scoped clips, never library content. Drop
@@ -569,6 +582,7 @@ pub fn run() {
             commands::set_close_action,
             commands::toggle_close_action,
             commands::host_os,
+            commands::left_window_controls,
             commands::take_android_crash_report,
             commands::clear_android_crash_report,
             commands::exit_app,

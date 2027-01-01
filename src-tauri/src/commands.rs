@@ -1316,6 +1316,14 @@ fn repeat_mode_str(mode: &crate::audio::player::RepeatMode) -> &'static str {
 
 // ── Platform / import helpers ─────────────────────────────────────────────────
 
+pub struct LeftWindowControls(pub bool);
+
+#[tauri::command]
+pub fn left_window_controls(app: tauri::AppHandle) -> bool {
+    app.try_state::<LeftWindowControls>()
+        .is_some_and(|side| side.0)
+}
+
 #[tauri::command]
 pub fn host_os() -> String {
     std::env::consts::OS.to_string()

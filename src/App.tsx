@@ -136,6 +136,7 @@ import { armDragDismissGhostClickGuard } from "./hooks/useDragDismiss";
 import { useSoftKeyboard } from "./hooks/useSoftKeyboard";
 import AlbumPage from "./components/AlbumPage";
 import ArtistPage from "./components/ArtistPage";
+import WindowControls from "./components/WindowControls";
 import HomePage from "./components/HomePage";
 import PlayedTracksPage from "./components/PlayedTracksPage";
 import Artwork from "./components/Artwork";
@@ -2706,6 +2707,7 @@ function App() {
             aria-label="Close panel"
           />
 
+          <WindowControls />
           <Sidebar
             compact={compactSidebar}
             onToggleCompact={() => setCompactSidebar((value) => !value)}

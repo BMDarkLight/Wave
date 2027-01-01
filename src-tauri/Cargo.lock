@@ -16,6 +16,7 @@ dependencies = [
  "crossterm",
  "ctrlc",
  "fs4",
+ "gtk",
  "image",
  "jni 0.21.1",
  "lofty",
