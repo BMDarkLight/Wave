@@ -382,7 +382,9 @@ motion keeps the first cover still.
 
 As you scroll, the large cover fades into a thumbnail beside the playlist name.
 Scroll farther and the compact header keeps the title and controls in reach.
-On desktop the column headings stay visible so you can sort from anywhere in the list.
+On desktop the column headings stay visible as you scroll. Click **Title**,
+**Album**, **Duration** or **#** to sort. The number stays with the song and
+shows its original playlist position.
 
 <img src="docs/screenshots/desktop-playlist.png" alt="Playlist artwork with the desktop sidebar collapsed" width="100%">
 
