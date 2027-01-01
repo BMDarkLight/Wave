@@ -12816,16 +12816,56 @@ button.stats-rank-row:hover {
     padding-top: var(--heading-pad);
     padding-bottom: 12px;
   }
-  .track-page .track-list-header {
-    background: linear-gradient(
-      rgba(var(--glass-bar), 0.72),
-      rgba(var(--glass-bar), 0.4)
-    );
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+  /* One backdrop spans both sticky rows, keeping the sort controls crisp. */
+  .track-page.heading-compact:not(
+      :has(.with-cover, .filter-chip, .playlist-sync-badge)
+    )
+    .track-list-header {
+    top: calc(var(--heading-height) - 22px);
   }
-  .no-glass .track-page .track-list-header {
-    background: var(--panel);
+  .track-page:has(.track-list-header) > .playlist-heading::before,
+  .track-page:has(.track-list-header) > .playlist-heading::after {
+    bottom: calc(var(--trim, 0px) - 56px);
+    transition:
+      opacity 0.24s ease,
+      bottom 0.2s ease;
+  }
+  .track-page:has(.track-list-header) > .playlist-heading::before {
+    mask-image: linear-gradient(
+      black 70%,
+      rgba(0, 0, 0, 0.94) 81%,
+      transparent
+    );
+    -webkit-mask-image: linear-gradient(
+      black 70%,
+      rgba(0, 0, 0, 0.94) 81%,
+      transparent
+    );
+  }
+  .track-page:has(.track-list-header) > .playlist-heading::after {
+    mask-image: linear-gradient(transparent 50%, black 83%, transparent);
+    -webkit-mask-image: linear-gradient(
+      transparent 50%,
+      black 83%,
+      transparent
+    );
+  }
+  .track-page .track-list-header {
+    z-index: 7;
+    background: transparent;
+    transition:
+      top 0.2s ease,
+      color 0.24s ease,
+      border-color 0.24s ease;
+  }
+  .track-page:has(.playlist-heading:not(.at-top)) .track-list-header {
+    color: var(--text);
+    border-color: transparent;
+  }
+  .no-glass .track-page:has(.track-list-header) > .playlist-heading::before {
+    background: linear-gradient(rgb(var(--glass-bar)) 84%, transparent);
+    mask-image: none;
+    -webkit-mask-image: none;
   }
 }
 .no-glass
