@@ -1418,7 +1418,6 @@ export default function MobileNowPlaying({
           aria-pressed={view === "lyrics"}
         >
           <BiAlignLeft />
-          <span>Lyrics</span>
         </button>
         <button
           className={`mnp-action-btn ${view === "queue" ? "active" : ""}`}
@@ -1429,13 +1428,11 @@ export default function MobileNowPlaying({
           aria-pressed={view === "queue"}
         >
           <BiListUl />
-          <span>Queue</span>
         </button>
         <SleepTimerButton
           status={sleepTimer}
           onSet={onSetSleepTimer}
           className="mnp-action-btn"
-          showLabel
         />
         <button
           className={`mnp-action-btn${castName ? " casting" : ""}${menuOpen && sheetKind === "devices" ? " active" : ""}`}
@@ -1445,7 +1442,6 @@ export default function MobileNowPlaying({
           aria-label="Choose where music plays"
         >
           <BiDevices />
-          <span>Devices</span>
         </button>
         <button
           className={`mnp-action-btn ${menuOpen && sheetKind === "playback" ? "active" : ""}`}
@@ -1455,7 +1451,6 @@ export default function MobileNowPlaying({
           aria-label="Open volume and equalizer"
         >
           <BiSliderAlt />
-          <span>Sound</span>
         </button>
       </div>
 

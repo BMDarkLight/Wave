@@ -51,13 +51,11 @@ export default function SleepTimerButton({
   status,
   onSet,
   className,
-  showLabel = false,
 }: {
   status: SleepTimerStatus;
   onSet: (request: SleepRequest) => void;
   /** Button styling of the surrounding controls. */
   className: string;
-  showLabel?: boolean;
 }) {
   // The button's rect while the popover is mounted. Kept through the close
   // so the popover shrinks back into the same spot it grew from.
@@ -128,11 +126,7 @@ export default function SleepTimerButton({
         aria-expanded={open}
       >
         <BiMoon />
-        {label ? (
-          <span className="sleep-timer-label">{label}</span>
-        ) : (
-          showLabel && <span>Timer</span>
-        )}
+        {label && <span className="sleep-timer-label">{label}</span>}
       </button>
       {origin &&
         createPortal(

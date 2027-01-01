@@ -3447,7 +3447,6 @@ function App() {
             showEqPanel={showEqPanel}
             eqSettings={eqSettings}
             volumeValue={volumeValue}
-            lyricsPanelTrack={lyricsPanelTrack}
             coverLetters={coverLetters}
             isMobileLayout={isMobileLayout}
             mobilePlayerOpenRef={mobilePlayerOpenRef}
@@ -3469,7 +3468,6 @@ function App() {
             onCycleRepeat={handleCycleRepeat}
             onSeekChange={setSeekValue}
             onSeekCommit={(value) => void handleSeek(value)}
-            onToggleLyrics={handleToggleLyrics}
             onToggleQueue={handleToggleQueue}
             onMiniPlayer={
               androidHost

@@ -14,7 +14,6 @@ import {
   BiDevices,
   BiExitFullscreen,
   BiListUl,
-  BiMusic,
   BiPause,
   BiPlay,
   BiRepeat,
@@ -54,7 +53,6 @@ export default function PlayerBar({
   showEqPanel,
   eqSettings,
   volumeValue,
-  lyricsPanelTrack,
   coverLetters,
   isMobileLayout,
   mobilePlayerOpenRef,
@@ -74,7 +72,6 @@ export default function PlayerBar({
   onCycleRepeat,
   onSeekChange,
   onSeekCommit,
-  onToggleLyrics,
   onToggleQueue,
   onMiniPlayer,
   onToggleEqPanel,
@@ -93,7 +90,6 @@ export default function PlayerBar({
   showEqPanel: boolean;
   eqSettings: EqSettings;
   volumeValue: number;
-  lyricsPanelTrack: Track | null;
   coverLetters: string;
   isMobileLayout: () => boolean;
   mobilePlayerOpenRef: RefObject<boolean>;
@@ -115,7 +111,6 @@ export default function PlayerBar({
   onCycleRepeat: () => void;
   onSeekChange: (value: number) => void;
   onSeekCommit: (value: number) => void;
-  onToggleLyrics: () => void;
   onToggleQueue: () => void;
   /** Desktop only: swap this window for the mini player. */
   onMiniPlayer?: () => void;
@@ -210,7 +205,13 @@ export default function PlayerBar({
           onClick={onOpenNowPlaying}
           disabled={!currentTrack}
           type="button"
-          title={currentTrack ? "Open now playing" : undefined}
+          title={
+            currentTrack
+              ? isMobileLayout()
+                ? "Open now playing"
+                : "Toggle lyrics"
+              : undefined
+          }
         >
           <Artwork
             track={currentTrack}
@@ -238,7 +239,13 @@ export default function PlayerBar({
             className="now-playing-name"
             onClick={onOpenNowPlaying}
             disabled={!currentTrack}
-            title={currentTrack ? "Open now playing" : undefined}
+            title={
+              currentTrack
+                ? isMobileLayout()
+                  ? "Open now playing"
+                  : "Toggle lyrics"
+                : undefined
+            }
           >
             {getTrackTitle(currentTrack, playbackState.current_path)}
             {currentTrack && isOnlineSong(currentTrack) ? (
@@ -396,16 +403,6 @@ export default function PlayerBar({
 
       <div className="player-right">
         <div className="player-right-row">
-          {currentTrack?.lyrics && (
-            <button
-              className={`control-btn lyrics-btn ${lyricsPanelTrack ? "active" : ""}`}
-              onClick={onToggleLyrics}
-              type="button"
-              title="Toggle lyrics"
-            >
-              <BiMusic />
-            </button>
-          )}
           <button
             className={`control-btn queue-toggle desktop-queue-btn ${showQueue ? "active" : ""}`}
             onClick={onToggleQueue}

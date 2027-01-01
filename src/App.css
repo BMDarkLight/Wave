@@ -11428,9 +11428,7 @@ button.stats-rank-row:hover {
   .mobile-tab-label {
     font-size: 12px;
   }
-  .mobile-tab:active .mobile-tab-icon,
-  .mnp-action-btn:active,
-  .mnp-action-btn.active {
+  .mobile-tab:active .mobile-tab-icon {
     background: rgba(var(--ink), 0.1);
   }
   .mlib-list {
@@ -11456,33 +11454,6 @@ button.stats-rank-row:hover {
   }
   .mlib-row-count {
     font-variant-numeric: tabular-nums;
-  }
-  .mnp-actions {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    border-radius: 18px;
-    background: rgba(var(--ink), 0.055);
-    border: 1px solid var(--line);
-    padding: 3px;
-  }
-  .mnp-actions .mnp-action-btn,
-  .mnp-actions .sleep-timer-btn.active {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    width: 100%;
-    min-width: 0;
-    border-radius: 14px;
-    padding: 0;
-  }
-  .mnp-action-btn span {
-    font-size: 11px;
-    font-weight: 600;
-  }
-  .mnp-action-btn svg {
-    font-size: 22px;
   }
   .mnp-header-label {
     letter-spacing: 0.02em;
