@@ -12620,6 +12620,19 @@ button.stats-rank-row:hover {
   .app-container:has(.controls-right) .track-page {
     margin-top: 28px;
   }
+  /* The control box, rail and its gutter use the very same grid tracks. */
+  .app-container:has(.controls-native, .controls-left) .sidebar {
+    grid-column: 1 / 3;
+    padding-right: var(--section-inset);
+  }
+  .window-strip.controls-left {
+    justify-content: center;
+  }
+  .app-container:not(.compact-sidebar) .window-strip.controls-left {
+    justify-content: flex-end;
+    padding-left: 8px;
+    width: auto;
+  }
   .app-container .mobile-settings-page.mset-embedded .mset-scroll {
     padding: 12px var(--page-edge) calc(var(--player-height) + 28px);
     flex: 1 1 auto;
