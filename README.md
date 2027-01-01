@@ -62,8 +62,8 @@ Wave installs as a normal desktop app and puts a `wave` command on your `PATH`.
 
 | Platform    | Install                                                         |
 | ----------- | --------------------------------------------------------------- |
-| Debian/Ubuntu | `sudo apt install ./Wave_1.4.1_amd64.deb`                      |
-| Fedora/RHEL | `sudo dnf install ./Wave-1.4.1-1.x86_64.rpm`                     |
+| Debian/Ubuntu | `sudo apt install ./Wave_1.5.0_amd64.deb`                      |
+| Fedora/RHEL | `sudo dnf install ./Wave-1.5.0-1.x86_64.rpm`                     |
 | Arch        | `yay -S wave-music-player-bin`                                   |
 | Flatpak     | `flatpak install app.bmdarklight.wave`                           |
 | AppImage    | download, `chmod +x`, run                                        |
@@ -98,9 +98,11 @@ live.
 
 ### Home & discovery
 
-The home screen is built from your own listening history — a featured track based
-on what you last played, a "Mix for you" row of neighbors from songs you finish,
-album shelves, and suggested artists similar to the ones you actually listen to.
+**Play** starts with the featured track. **Shuffle** mixes the available
+recommendations, skipping tracks that are offline. Use the arrows beside a
+shelf on desktop or swipe across the covers on a phone.
+
+The interface screenshots use a sample library and simulated catalog results.
 
 <img src="docs/screenshots/desktop-home.png" alt="Home screen with featured track, mix and album shelves" width="100%">
 
@@ -111,6 +113,9 @@ everything into SQLite. The library view is virtualized, sortable, and resizable
 with inline favorite toggles and a right-click menu for **Play Next**, **Add to
 Queue**, **Add to Playlist**, **Edit Metadata**, **Go to Album**, and **Go to
 Artist**.
+
+On desktop, tab to a song title and press **Enter** or **Space** to play it.
+The line beside the current track marks your place as you browse.
 
 Supported formats: `aac`, `aiff`, `alac`, `caf`, `flac`, `m4a`, `m4b`, `m4p`,
 `mka`, `mkv`, `mp1`, `mp2`, `mp3`, `mp4`, `oga`, `ogg`, `opus`, `wav`, `wave`,
@@ -350,6 +355,10 @@ backup, and restore a lyrics backup into matching library tracks later.
 
 <img src="docs/screenshots/desktop-equalizer.png" alt="Equalizer, crossfade and gapless controls" width="100%">
 
+On Android, tap **Sound** in Now Playing to adjust the equalizer and playback speed.
+
+<img src="docs/screenshots/android-eq.png" alt="Android: Bass, treble, speed and equalizer" width="30%">
+
 ### Playlists, favorites & folder sync
 
 Create, rename, delete, import, and export playlists (`m3u` and `json`).
@@ -443,7 +452,11 @@ directly — no copying your music into app storage.
 - **Interruptions handled**: a call or a navigation prompt holds the music
   and it picks up again afterwards; unplugging headphones or another app
   starting playback pauses it.
-- Android back button is trapped so it closes panels and sheets before leaving.
+- **Search** offers recent artists before you type. Tap a name to search your library.
+- **Now Playing** puts Lyrics, Queue, Timer, Devices and Sound under the playback controls.
+- **Back** closes the top sheet first. From Queue or Lyrics it returns to the
+  cover, then to the screen underneath. Open an album from Search and Back
+  restores your query. At Home, press Back twice within two seconds to exit.
 - **Updates itself.** With **Auto update** on (the default, at the end of
   Settings), Wave looks for a newer GitHub release at launch and downloads
   the APK for your phone in the background, with its progress in a
@@ -463,9 +476,9 @@ directly — no copying your music into app storage.
 <img src="docs/screenshots/android-queue.png" alt="Android: Up next" width="30%">
 <img src="docs/screenshots/android-albums.png" alt="Android: Albums" width="30%">
 
+<img src="docs/screenshots/android-recent.png" alt="Android: Recent artists" width="30%">
 <img src="docs/screenshots/android-search.png" alt="Android: Library search" width="30%">
 <img src="docs/screenshots/android-sources.png" alt="Android: Remote sources" width="30%">
-<img src="docs/screenshots/android-eq.png" alt="Android: Bass, treble, speed and equalizer" width="30%">
 
 </div>
 
