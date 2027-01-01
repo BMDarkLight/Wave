@@ -10,8 +10,6 @@
 
 import {
   useContext,
-  useLayoutEffect,
-  useRef,
   useMemo,
   useState,
   type CSSProperties,
@@ -40,6 +38,7 @@ import {
   BiTrash,
   BiX,
 } from "react-icons/bi";
+import { usePlaylistHeading } from "../hooks/usePlaylistHeading";
 import PlaylistPicture from "./PlaylistPicture";
 import Artwork from "./Artwork";
 import VirtualizedList from "./VirtualizedList";
@@ -272,42 +271,23 @@ export default function LibraryTrackList({
   };
 
   const showArt = !!ownPlaylist && !mainSearchOpen && !mainSearchQuery.trim();
-  const page = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const root = page.current!;
-    const header = root.querySelector<HTMLElement>(".playlist-heading")!;
-    const space = root.querySelector<HTMLElement>(".cover-space");
-    let distance = 0;
-    let previous = -1;
-    const update = () => {
-      const y = Math.max(0, root.scrollTop);
-      const progress = distance ? Math.min(1, y / distance) : 1;
-      if (progress !== previous) {
-        header.style.setProperty("--fold", String(progress));
-        previous = progress;
-      }
-      header.classList.toggle("is-pinned", y > distance + 48);
-      header.classList.toggle("at-top", y <= distance);
-    };
-    const measure = () => {
-      distance = space?.offsetHeight ?? 0;
-      root.style.setProperty("--heading-height", header.offsetHeight + "px");
-      update();
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(header);
-    if (space) observer.observe(space);
-    measure();
-    root.addEventListener("scroll", update, { passive: true });
-    return () => {
-      observer.disconnect();
-      root.removeEventListener("scroll", update);
-    };
-  }, [showArt]);
+  const page = usePlaylistHeading(showArt);
 
   return (
     <main ref={page} className="main-content playlist-page track-page">
-      {showArt && <div aria-hidden className="cover-space" />}
+      {ownPlaylist && showArt && (
+        <div className="cover-space">
+          <button
+            type="button"
+            className="picture-edit"
+            title="Choose playlist picture"
+            onClick={() => onPicture(ownPlaylist.id, false)}
+          >
+            <PlaylistPicture key={ownPlaylist.id} playlist={ownPlaylist} />
+            <BiImage />
+          </button>
+        </div>
+      )}
       <div
         className={`hero-copy playlist-heading${showArt ? " with-cover" : ""}`}
       >
@@ -324,12 +304,11 @@ export default function LibraryTrackList({
           {ownPlaylist && showArt && (
             <button
               type="button"
-              className="picture-edit"
+              className="picture-thumb"
               title="Choose playlist picture"
               onClick={() => onPicture(ownPlaylist.id, false)}
             >
               <PlaylistPicture key={ownPlaylist.id} playlist={ownPlaylist} />
-              <BiImage />
             </button>
           )}
           <h1>

@@ -12333,32 +12333,58 @@ button.stats-rank-row:hover {
   display: none;
 }
 
-/* The spacer scrolls away while the artwork moves into the title row.
-   The list keeps a stable offset, including when the heading compacts. */
-.track-page {
+/* The cover and text share a fixed scroll origin. Only their visual
+   positions change, leaving row measurements and scroll anchoring alone. */
+.app-container .track-page {
   --cover-size: clamp(128px, 24vh, 212px);
   --cover-edge: var(--page-edge);
-  --heading-inset: 0px;
+  --heading-gap: 24px;
+  --heading-pad: 24px;
+  padding-top: 0;
   overflow-anchor: none;
 }
 .cover-space {
-  height: calc(var(--cover-size) + 12px);
+  display: grid;
+  place-items: center;
+  padding-bottom: 16px;
+  height: calc(var(--cover-size) + 16px);
+}
+.cover-space .picture-edit {
+  width: var(--cover-size);
+  border-radius: 15px;
+}
+.cover-space .picture-edit .playlist-picture {
+  width: 100%;
+  font-size: 36px;
+}
+.track-page > .cover-space {
+  animation: none !important;
+}
+.track-page > :first-child {
+  margin-top: var(--heading-gap);
 }
 .track-page > .playlist-heading {
   position: sticky;
-  top: var(--heading-inset);
+  top: 0;
   z-index: 5;
-  padding-block: 10px;
+  padding-block: var(--heading-pad) 12px;
+  isolation: isolate;
+}
+.track-page > .playlist-heading::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 var(--trim, 0px);
+  pointer-events: auto;
+  z-index: -1;
   background: var(--panel);
-}
-.track-page > .playlist-heading.at-top {
-  background: transparent;
-}
-.track-page > .playlist-heading:not(.at-top) {
   box-shadow: 0 1px var(--line);
+  transition: opacity 0.14s;
+}
+.track-page > .playlist-heading.at-top::before {
+  opacity: 0;
 }
 .track-page .playlist-container {
-  margin-top: 12px;
+  margin-top: 8px;
 }
 .track-page .track-list {
   overflow: visible;
@@ -12372,19 +12398,24 @@ button.stats-rank-row:hover {
   grid-template-rows: 30px 20px;
   column-gap: 12px;
   align-items: center;
-  padding-left: calc(var(--cover-edge) + 64px * var(--fold));
+  padding-left: var(--cover-edge);
+  pointer-events: none;
+}
+.playlist-heading.with-cover :is(button, .hero-actions, .library-summary) {
+  pointer-events: auto;
 }
 .playlist-heading.with-cover .hero-top {
   display: contents;
 }
 .playlist-heading.with-cover .hero-top h1 {
-  grid-area: 1 / 1;
+  grid-area: 1/1;
+  transform-origin: left center;
   font-size: 26px;
   line-height: 30px;
   margin: 0;
 }
 .track-page .playlist-heading.with-cover > p.library-summary {
-  grid-area: 2 / 1;
+  grid-area: 2/1;
   flex-wrap: nowrap;
   overflow: hidden;
   white-space: nowrap;
@@ -12395,109 +12426,54 @@ button.stats-rank-row:hover {
   color: var(--muted);
 }
 .playlist-heading.with-cover .hero-actions {
-  grid-area: 1 / 2 / 3;
+  grid-area: 1/2/3;
+  justify-self: end;
 }
-.playlist-heading.with-cover .picture-edit {
+.playlist-heading.with-cover .picture-thumb {
   position: absolute;
-  top: calc(10px - (var(--cover-size) + 22px) * (1 - var(--fold)));
-  left: calc(
-    var(--cover-edge) * var(--fold) + (50% - var(--cover-size) / 2) *
-      (1 - var(--fold))
-  );
-  width: calc(var(--cover-size) * (1 - var(--fold)) + 50px * var(--fold));
-  border-radius: calc(16px - 8px * var(--fold));
-  transition:
-    opacity 0.15s ease,
-    transform 0.2s ease;
-}
-.picture-edit .playlist-picture {
-  width: 100%;
-  font-size: clamp(20px, 4vh, 36px);
-}
-.picture-edit > svg {
-  opacity: calc(1 - var(--fold));
-}
-.picture-edit:hover > svg {
-  opacity: 1;
-}
-.track-page .playlist-heading.with-cover.is-pinned {
-  padding-left: var(--cover-edge);
-  grid-template-rows: 44px 0;
-  padding-block: 6px;
-  margin-bottom: 14px;
-}
-.playlist-heading.with-cover.is-pinned .picture-edit {
+  top: var(--heading-pad);
+  left: var(--cover-edge);
+  background: none;
+  border: 0;
+  border-radius: 8px;
   opacity: 0;
-  transform: scale(0.6);
-  visibility: hidden;
 }
-.playlist-heading.with-cover.is-pinned .hero-top h1 {
+.picture-thumb .playlist-picture {
+  width: 50px;
+  border-radius: inherit;
   font-size: 20px;
-}
-.playlist-heading.with-cover.is-pinned .library-summary {
-  visibility: hidden;
 }
 @media (min-width: 901px) {
   @container playlist (max-width:600px) {
-    .track-page .playlist-heading.with-cover:not(.is-pinned) {
+    .track-page .playlist-heading.with-cover {
       grid-template-rows: 30px 20px 54px;
     }
-    .playlist-heading.with-cover:not(.is-pinned) .hero-actions {
-      grid-area: 3 / 1 / 4 / -1;
-      margin-left: calc(-64px * var(--fold));
-    }
-    .track-page .playlist-heading.with-cover.is-pinned {
-      margin-bottom: 68px;
+    .playlist-heading.with-cover .hero-actions {
+      grid-area: 3/1/4/-1;
     }
   }
 }
 @media (max-width: 900px) {
-  .track-page {
+  .app-container .track-page {
     --cover-edge: 54px;
-    --heading-inset: env(safe-area-inset-top, 0px);
+    --heading-gap: 12px;
+    --heading-pad: calc(10px + env(safe-area-inset-top, 0px));
   }
-  .track-page > .playlist-heading:not(.at-top)::before {
-    content: "";
-    position: absolute;
-    inset: calc(-1 * var(--heading-inset)) 0 100%;
-    background: inherit;
-  }
-  .track-page .playlist-heading.with-cover:not(.is-pinned) {
+  .track-page .playlist-heading.with-cover {
     grid-template-rows: 30px 20px 50px;
+    column-gap: 0;
   }
   .playlist-heading.with-cover .playlist-back-btn {
     position: absolute;
-    top: 12px;
+    top: calc(var(--heading-pad) + 2px);
     left: 6px;
-  }
-  .playlist-heading.with-cover.is-pinned .playlist-back-btn {
-    top: 6px;
   }
   .playlist-heading.with-cover .hero-top h1 {
     font-size: 23px;
   }
-  .playlist-heading.with-cover:not(.is-pinned) .hero-actions {
-    grid-area: 3 / 1 / 4 / -1;
-    margin-left: calc(-64px * var(--fold));
-  }
-  .track-page .playlist-heading.with-cover.is-pinned {
-    margin-bottom: 64px;
-    column-gap: 2px;
-  }
-  .playlist-heading.with-cover.is-pinned .hero-actions {
+  .playlist-heading.with-cover .hero-actions {
+    grid-area: 3/1/4/-1;
     gap: 0;
-  }
-}
-.app-container .track-page {
-  padding-top: 0;
-  --heading-gap: 28px;
-}
-.track-page > :first-child {
-  margin-top: var(--heading-gap);
-}
-@media (max-width: 900px) {
-  .app-container .track-page {
-    --heading-gap: calc(12px + var(--heading-inset));
   }
 }
 
@@ -12623,9 +12599,12 @@ button.stats-rank-row:hover {
   .app-container:has(.controls-right) .right-panel-header {
     padding-top: 32px;
   }
-  .app-container:has(.controls-right) .main-content {
+  .app-container:has(.controls-right) .main-content:not(.track-page) {
     margin-top: 28px;
     padding-top: 16px;
+  }
+  .app-container:has(.controls-right) .track-page {
+    margin-top: 28px;
   }
   .app-container .mobile-settings-page.mset-embedded .mset-scroll {
     padding: 12px var(--page-edge) calc(var(--player-height) + 28px);
