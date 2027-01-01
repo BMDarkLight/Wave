@@ -604,17 +604,23 @@ export default function MobileSettings({
 
   return (
     <Root className={rootClass}>
-      <div className="mset-header">
-        <button
-          className="page-back-btn mset-back-btn"
-          onClick={onClose}
-          type="button"
-          aria-label="Close settings"
-        >
-          <BiArrowBack />
-        </button>
-        <h1>Settings</h1>
-      </div>
+      {embedded ? (
+        <header className="hero-copy">
+          <h1>Settings</h1>
+        </header>
+      ) : (
+        <div className="mset-header">
+          <button
+            className="page-back-btn mset-back-btn"
+            onClick={onClose}
+            type="button"
+            aria-label="Close settings"
+          >
+            <BiArrowBack />
+          </button>
+          <h1>Settings</h1>
+        </div>
+      )}
 
       <div className="mset-scroll">
         {!embedded && (

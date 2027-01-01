@@ -12118,7 +12118,6 @@ button.stats-rank-row:hover {
   .compact-sidebar .sidebar .brand-mark {
     padding: 0;
   }
-  .compact-sidebar .brand-mark :is(strong, img),
   .compact-sidebar .sidebar-pin-count,
   .compact-sidebar .playlist-item-count,
   .compact-sidebar .playlist-item-actions,
@@ -12208,14 +12207,13 @@ button.stats-rank-row:hover {
 @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
   html:not(.no-motion):not(.reduce-motion) {
     .app-container:not(.resizing) {
-      transition: grid-template-columns 240ms cubic-bezier(0.22, 0.8, 0.22, 1);
+      transition: grid-template-columns 240ms cubic-bezier(0.4, 0, 0.2, 1);
     }
     .app-container:not(.panel-closing) .right-panel-content {
       animation: wave-panel-in 260ms cubic-bezier(0.22, 0.8, 0.22, 1);
     }
     .panel-closing .right-panel-content {
-      opacity: 0;
-      transition: opacity 0.16s ease;
+      animation: wave-panel-in 240ms ease-in reverse both;
       pointer-events: none;
     }
     .hero-search-wrap.is-open .library-search-bar {
@@ -12231,7 +12229,9 @@ button.stats-rank-row:hover {
       animation: page-fade-in 0.2s ease;
     }
     .app-container:not(.compact-sidebar) .sidebar-pins,
-    .app-container:not(.compact-sidebar) .playlist-section {
+    .app-container:not(.compact-sidebar) .playlist-section,
+    .compact-sidebar .sidebar-pin-icon,
+    .compact-sidebar .playlist-picture {
       animation: page-fade-in 0.24s ease;
     }
     .main-content > * {
@@ -12487,5 +12487,131 @@ button.stats-rank-row:hover {
 @media (max-width: 900px) {
   .app-container .track-page {
     --heading-gap: calc(12px + var(--heading-inset));
+  }
+}
+
+.window-strip {
+  position: absolute;
+  z-index: 60;
+  inset: 0 0 auto;
+  height: 28px;
+  display: flex;
+  justify-content: flex-end;
+}
+.window-strip.controls-left {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+.window-strip button {
+  border: none;
+  background: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  color: var(--muted);
+  font-size: 16px;
+}
+.window-strip button:hover {
+  background: rgba(var(--ink), 0.1);
+  color: var(--text);
+}
+.window-strip button:last-child {
+  font-size: 20px;
+}
+.window-strip button:last-child:hover {
+  background: #c42b1c;
+  color: white;
+}
+.window-strip button:nth-child(2) {
+  font-size: 13px;
+}
+@media (min-width: 901px) {
+  .app-container {
+    --frame: rgb(var(--glass-bar));
+    background: var(--frame);
+  }
+  .app-container .sidebar,
+  .app-container .drag-handle-sidebar {
+    background: transparent;
+    border: 0;
+  }
+  .app-container .player-bar {
+    background: var(--frame);
+    border: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .app-container .sidebar {
+    padding-top: 32px;
+  }
+  .sidebar .brand-mark {
+    position: relative;
+    justify-content: center;
+    padding: 0;
+  }
+  .sidebar .brand-logo {
+    width: 40px;
+    height: 40px;
+  }
+  .sidebar .brand-sync-spinner {
+    position: absolute;
+    left: 8px;
+  }
+  .sidebar .sidebar-toggle {
+    position: absolute;
+    right: 0;
+  }
+  .compact-sidebar .sidebar .brand-mark {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .compact-sidebar .sidebar .sidebar-toggle {
+    position: static;
+  }
+  .compact-sidebar .sidebar .brand-logo {
+    display: block;
+    width: 32px;
+    height: 32px;
+  }
+  .compact-sidebar .sidebar .brand-sync-spinner {
+    left: 0;
+    top: 0;
+  }
+  .app-container:has(.controls-native, .controls-left) .sidebar {
+    padding-top: 40px;
+  }
+  .app-container.compact-sidebar:has(.controls-left) .window-strip button {
+    width: 25px;
+  }
+  .app-container:has(.controls-right) .right-panel-header {
+    padding-top: 32px;
+  }
+  .app-container:has(.controls-right) .main-content {
+    margin-top: 28px;
+    padding-top: 16px;
+  }
+  .app-container .mobile-settings-page.mset-embedded .mset-scroll {
+    padding: 12px var(--page-edge) calc(var(--player-height) + 28px);
+    flex: 1 1 auto;
+  }
+  .app-container .mobile-settings-page.mset-embedded::after {
+    display: none;
+  }
+  .mset-embedded .hero-copy h1 {
+    font-size: var(--page-title);
+    letter-spacing: -0.032em;
+    font-weight: 650;
+  }
+}
+@media (max-width: 900px) {
+  .app-container:has(.window-strip) {
+    padding-top: 32px;
+  }
+  .app-container:has(.window-strip)
+    :is(.mobile-now-playing, .mobile-settings-page) {
+    top: 32px;
+  }
+  .app-container:has(.window-strip) .window-strip {
+    z-index: 150;
   }
 }
