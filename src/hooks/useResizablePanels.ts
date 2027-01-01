@@ -8,6 +8,7 @@
  * https://github.com/BMDarkLight/Wave
  */
 
+import { lessMotion } from "../utils/appearance";
 import { useEffect, useRef, useState } from "react";
 
 /** Sidebar/right-panel widths, drag-to-resize, and the delayed-close
@@ -43,18 +44,33 @@ export function useResizablePanels({
 
   const closeRightPanelDelayed = () => {
     if (rightPanelClosingRef.current) return;
-    if (!isMobileLayout()) {
+    if (!panelOpen) return;
+    if (
+      lessMotion() ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       closeAllPanels();
       return;
     }
     rightPanelClosingRef.current = true;
     setRightPanelClosing(true);
-    rightPanelCloseTimer.current = setTimeout(() => {
-      rightPanelClosingRef.current = false;
-      setRightPanelClosing(false);
-      closeAllPanels();
-    }, 280);
+    rightPanelCloseTimer.current = setTimeout(
+      () => {
+        rightPanelClosingRef.current = false;
+        setRightPanelClosing(false);
+        closeAllPanels();
+      },
+      isMobileLayout() ? 280 : 240,
+    );
   };
+
+  useEffect(
+    () => () => {
+      if (rightPanelCloseTimer.current)
+        clearTimeout(rightPanelCloseTimer.current);
+    },
+    [],
+  );
 
   const cancelCloseRightPanel = () => {
     if (rightPanelCloseTimer.current) {

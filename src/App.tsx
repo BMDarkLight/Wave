@@ -247,6 +247,7 @@ function App() {
     }
   };
 
+  const [compactSidebar, setCompactSidebar] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [androidHost, setAndroidHost] = useState(false);
   const androidHostRef = useRef(false);
@@ -719,7 +720,7 @@ function App() {
     setMobileNavOpen(false);
     closeMainSearch();
     setRightPanelWidth((width) => clampRightPanelWidth(width));
-    if (showQueue) {
+    if (showQueue && !rightPanelClosing) {
       closeRightPanelDelayed();
       return;
     }
@@ -734,7 +735,7 @@ function App() {
     setMobileNavOpen(false);
     closeMainSearch();
     setRightPanelWidth((width) => clampRightPanelWidth(width));
-    if (lyricsPanelTrack) {
+    if (lyricsPanelTrack && !rightPanelClosing) {
       closeRightPanelDelayed();
       return;
     }
@@ -748,7 +749,7 @@ function App() {
     if (!currentTrack) return;
     // Second click on art/title should close the sidebar, not replace the
     // enriched panel track with a stale playlist entry (which drops lyrics).
-    if (lyricsPanelTrack?.path === currentTrack.path) {
+    if (lyricsPanelTrack?.path === currentTrack.path && !rightPanelClosing) {
       closeRightPanelDelayed();
       return;
     }
@@ -888,7 +889,7 @@ function App() {
   const handleToggleDevice = () => {
     setMobileNavOpen(false);
     setRightPanelWidth((width) => clampRightPanelWidth(width));
-    if (showDeviceList) {
+    if (showDeviceList && !rightPanelClosing) {
       closeRightPanelDelayed();
       return;
     }
@@ -1028,6 +1029,7 @@ function App() {
   });
 
   const {
+    dragging,
     sidebarWidth,
     rightPanelWidth,
     setRightPanelWidth,
@@ -2664,10 +2666,14 @@ function App() {
     <RemoteStatusContext.Provider value={remoteStatus}>
       <SongCouplingContext.Provider value={activeCouples}>
         <div
-          className={`app-container${mobileNavOpen ? " nav-open" : ""}${rightPanelOpen || rightPanelClosing ? " panel-open" : ""}${rightPanelClosing ? " panel-closing" : ""}${mobilePlayerOpen && currentTrack && !mobilePlayerClosing ? " now-playing-open" : ""}`}
+          className={`app-container${compactSidebar ? " compact-sidebar" : ""}${dragging ? " resizing" : ""}${mobileNavOpen ? " nav-open" : ""}${rightPanelOpen || rightPanelClosing ? " panel-open" : ""}${rightPanelClosing ? " panel-closing" : ""}${mobilePlayerOpen && currentTrack && !mobilePlayerClosing ? " now-playing-open" : ""}`}
           style={
             {
-              "--sidebar-width": `${sidebarWidth}px`,
+              "--sidebar-width":
+                compactSidebar && !isMobileLayout()
+                  ? "64px"
+                  : `${sidebarWidth}px`,
+              "--panel-size": `${rightPanelWidth}px`,
               "--right-panel-width":
                 rightPanelOpen || rightPanelClosing
                   ? `${rightPanelWidth}px`
@@ -2693,6 +2699,8 @@ function App() {
           />
 
           <Sidebar
+            compact={compactSidebar}
+            onToggleCompact={() => setCompactSidebar((value) => !value)}
             isScanningFolder={isScanningFolder}
             folderScanIsSync={folderScanIsSync}
             isBrowsing={!!viewingAlbum || !!viewingArtist || !!viewingOnline}

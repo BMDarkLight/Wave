@@ -21,10 +21,12 @@ import {
   BiImport,
   BiLibrary,
   BiPlus,
+  BiSidebar,
   BiSolidHeart,
   BiSync,
   BiTrash,
 } from "react-icons/bi";
+import PlaylistPicture from "./PlaylistPicture";
 import trayTemplate from "../../assets/tray-template.svg";
 import type { PlaylistInfo } from "../utils/player";
 
@@ -41,6 +43,8 @@ export type MainView =
   | "settings";
 
 export default function Sidebar({
+  compact,
+  onToggleCompact,
   isScanningFolder,
   folderScanIsSync,
   isBrowsing,
@@ -66,6 +70,8 @@ export default function Sidebar({
   onDeletePlaylist,
   onOpenSettings,
 }: {
+  compact: boolean;
+  onToggleCompact: () => void;
   isScanningFolder: boolean;
   folderScanIsSync: boolean;
   /** True while viewing an album/artist page (suppresses sidebar "active" states). */
@@ -100,7 +106,8 @@ export default function Sidebar({
   return (
     <aside className="sidebar">
       <div className="brand-mark">
-        <img src={trayTemplate} alt="" className="brand-logo" /> Wave
+        <img src={trayTemplate} alt="" className="brand-logo" />
+        <strong>Wave</strong>
         {isScanningFolder ? (
           <span
             className="brand-sync-spinner"
@@ -109,11 +116,21 @@ export default function Sidebar({
             role="status"
           />
         ) : null}
+        <button
+          type="button"
+          className="sidebar-toggle"
+          onClick={onToggleCompact}
+          aria-expanded={!compact}
+          title={compact ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          <BiSidebar />
+        </button>
       </div>
       <div className="sidebar-pins">
         <button
           className={`sidebar-pin ${!isBrowsing && mainView === "home" ? "active" : ""}`}
           onClick={onGoHome}
+          title="Home"
           type="button"
         >
           <span className="sidebar-pin-label">Home</span>
@@ -125,6 +142,7 @@ export default function Sidebar({
           <button
             className={`sidebar-pin ${!isBrowsing && mainView === "playlist" && selectedPlaylistId === libraryPlaylist.id ? "active" : ""}`}
             onClick={() => onSelectPlaylist(libraryPlaylist.id)}
+            title="Library"
             type="button"
           >
             <span className="sidebar-pin-label">Library</span>
@@ -137,6 +155,7 @@ export default function Sidebar({
           <button
             className={`sidebar-pin ${!isBrowsing && mainView === "playlist" && selectedPlaylistId === favoritesPlaylist.id ? "active" : ""}`}
             onClick={() => onSelectPlaylist(favoritesPlaylist.id)}
+            title="Favorites"
             type="button"
           >
             <span className="sidebar-pin-label">Favorites</span>
@@ -157,6 +176,7 @@ export default function Sidebar({
         <button
           className={`sidebar-pin ${!isBrowsing && mainView === "recently_played" ? "active" : ""}`}
           onClick={onGoRecentlyPlayed}
+          title="Recently Played"
           type="button"
         >
           <span className="sidebar-pin-label">Recently Played</span>
@@ -167,6 +187,7 @@ export default function Sidebar({
         <button
           className={`sidebar-pin ${!isBrowsing && mainView === "most_played" ? "active" : ""}`}
           onClick={onGoMostPlayed}
+          title="Most Played"
           type="button"
         >
           <span className="sidebar-pin-label">Most Played</span>
@@ -178,6 +199,7 @@ export default function Sidebar({
           <button
             className={`sidebar-pin ${!isBrowsing && mainView === "devices" ? "active" : ""}`}
             onClick={onGoDevices}
+            title="Devices"
             type="button"
           >
             <span className="sidebar-pin-label">Devices</span>
@@ -260,7 +282,13 @@ export default function Sidebar({
                 className={`playlist-item ${!isBrowsing && mainView === "playlist" && selectedPlaylistId === pl.id ? "active" : ""}`}
                 onClick={() => onSelectPlaylist(pl.id)}
               >
-                <span className="playlist-item-name" title={pl.name}>
+                <button
+                  className="playlist-item-name"
+                  title={pl.name}
+                  aria-label={pl.name}
+                  type="button"
+                >
+                  <PlaylistPicture playlist={pl} />
                   {pl.peer_source_id && (
                     <BiDevices
                       className="playlist-device-icon"
@@ -306,7 +334,7 @@ export default function Sidebar({
                       aria-label={deviceOnline[pl.id] ? "Available" : "Offline"}
                     />
                   )}
-                </span>
+                </button>
                 <span className="playlist-item-count">{pl.track_count}</span>
                 <div className="playlist-item-actions">
                   <button
@@ -350,10 +378,12 @@ export default function Sidebar({
       </div>
       <button
         className={`sidebar-settings-btn${mainView === "settings" && !isBrowsing ? " active" : ""}`}
+        title="Settings"
+        aria-label="Settings"
         onClick={onOpenSettings}
         type="button"
       >
-        <BiCog /> Settings
+        <BiCog /> <span>Settings</span>
       </button>
     </aside>
   );
