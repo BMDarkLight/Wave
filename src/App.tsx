@@ -170,7 +170,10 @@ import StatsPage from "./components/StatsPage";
 import Onboarding from "./components/Onboarding";
 import PlayerBar from "./components/PlayerBar";
 import Sidebar, { type MainView } from "./components/Sidebar";
-import LibraryTrackList from "./components/LibraryTrackList";
+import LibraryTrackList, {
+  type SortColumn,
+  type SortDirection,
+} from "./components/LibraryTrackList";
 import MobileNowPlaying from "./components/MobileNowPlaying";
 import MobileSettings from "./components/MobileSettings";
 import UpdateToast from "./components/UpdateToast";
@@ -494,12 +497,8 @@ function App() {
   } | null>(null);
 
   // Sort state — cycles asc → desc → off on repeated header clicks
-  const [sortColumn, setSortColumn] = useState<
-    "index" | "title" | "album" | "recent" | "duration"
-  >("index");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc" | "none">(
-    "asc",
-  );
+  const [sortColumn, setSortColumn] = useState<SortColumn>("index");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
 
   // Resizable title/album split. Album uses minmax(0, width) so it collapses
   // first when the main pane shrinks; title keeps a larger minimum.
@@ -542,9 +541,14 @@ function App() {
     } else if (sortColumn === "recent") {
       sorted.sort((a, b) => (a.modified_at ?? 0) - (b.modified_at ?? 0));
     } else if (sortColumn === "duration") {
-      sorted.sort(
-        (a, b) => (a.duration_seconds ?? 0) - (b.duration_seconds ?? 0),
-      );
+      // Unknown lengths belong at the end in both directions.
+      const sign = sortDirection === "asc" ? 1 : -1;
+      return sorted.sort((a, b) => {
+        if (a.duration_seconds == null)
+          return b.duration_seconds == null ? 0 : 1;
+        if (b.duration_seconds == null) return -1;
+        return sign * (a.duration_seconds - b.duration_seconds);
+      });
     }
     if (sortDirection === "desc") sorted.reverse();
     return sorted;
@@ -3105,7 +3109,7 @@ function App() {
               onBack={goLibrary}
               onSort={handleSort}
               onSetSort={(column, direction) => {
-                setSortColumn(column as "index" | "title" | "album");
+                setSortColumn(column);
                 setSortDirection(direction);
               }}
               onResizeAlbumColumn={handleAlbumColResizeStart}

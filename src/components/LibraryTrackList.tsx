@@ -256,6 +256,29 @@ export default function LibraryTrackList({
       return !current;
     });
   };
+  // Sorting reorders the same track objects. Keep the original number
+  // separate from the sorted index used to start playback.
+  const numbers = useMemo(
+    () => new Map(playlist.map((track, index) => [track, index + 1])),
+    [playlist],
+  );
+  const sortButton = (column: SortColumn, label: string) => {
+    const direction = sortColumn === column ? sortDirection : "none";
+    const name = column === "index" ? "playlist position" : label.toLowerCase();
+    return (
+      <button
+        type="button"
+        className="sort-header"
+        onClick={() => onSort(column)}
+        aria-label={`Sort by ${name}${direction === "none" ? "" : direction === "asc" ? ", ascending" : ", descending"}`}
+      >
+        {label}
+        {direction !== "none" && (
+          <span aria-hidden>{direction === "asc" ? " ▲" : " ▼"}</span>
+        )}
+      </button>
+    );
+  };
   const shownRows = useMemo(() => {
     const rows = sortedPlaylist
       .map((track, index) => ({ track, index }))
@@ -765,27 +788,9 @@ export default function LibraryTrackList({
             style={{ "--track-grid": trackGridCols } as CSSProperties}
           >
             <div className="track-list-header">
-              <div
-                className="track-col-index sort-header"
-                onClick={() => onSort("index")}
-              >
-                #
-                {sortColumn === "index" && sortDirection !== "none"
-                  ? sortDirection === "asc"
-                    ? " ▲"
-                    : " ▼"
-                  : ""}
-              </div>
-              <div
-                className="track-title-cell sort-header"
-                onClick={() => onSort("title")}
-              >
-                Title
-                {sortColumn === "title" && sortDirection !== "none"
-                  ? sortDirection === "asc"
-                    ? " ▲"
-                    : " ▼"
-                  : ""}
+              <div className="track-col-index">{sortButton("index", "#")}</div>
+              <div className="track-title-cell">
+                {sortButton("title", "Title")}
                 <div
                   className="resize-handle"
                   onMouseDown={onResizeAlbumColumn}
@@ -796,19 +801,9 @@ export default function LibraryTrackList({
                   aria-label="Resize title and album columns"
                 />
               </div>
-              <div
-                className="track-album sort-header"
-                onClick={() => onSort("album")}
-              >
-                Album
-                {sortColumn === "album" && sortDirection !== "none"
-                  ? sortDirection === "asc"
-                    ? " ▲"
-                    : " ▼"
-                  : ""}
-              </div>
+              <div className="track-album">{sortButton("album", "Album")}</div>
               <div className="track-duration track-duration-header">
-                Duration
+                {sortButton("duration", "Duration")}
               </div>
             </div>
             <VirtualizedList
@@ -841,17 +836,7 @@ export default function LibraryTrackList({
                       });
                     }}
                   >
-                    <div className="track-col-index">
-                      {isCurrentTrack(track) && playbackState.is_playing ? (
-                        <span className="mini-bars">
-                          <i />
-                          <i />
-                          <i />
-                        </span>
-                      ) : (
-                        index + 1
-                      )}
-                    </div>
+                    <div className="track-col-index">{numbers.get(track)}</div>
                     <div className="track-title-cell">
                       <span className="track-thumb-wrap">
                         <Artwork

@@ -2209,7 +2209,28 @@ input[type="search"]::-webkit-search-decoration {
   contain: layout style;
 }
 
+.track-page .track-list-header {
+  padding-block: 0;
+  border-bottom-color: transparent;
+}
+.track-page .track-list-header .track-title-cell {
+  position: relative;
+}
+.track-page .track-list-header :is(.track-album, .track-duration) {
+  font-size: inherit;
+}
 .sort-header {
+  width: 100%;
+  min-height: 32px;
+  padding-bottom: 6px;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  white-space: nowrap;
   cursor: pointer;
   user-select: none;
   position: relative;
@@ -2387,10 +2408,17 @@ input[type="search"]::-webkit-search-decoration {
   flex: 0 0 auto;
 }
 
-/* Bars over the cover of the song playing. Desktop shows them in the number
-   column instead, so they only appear where that column is hidden. */
+/* Keep playlist numbers visible while a song is playing. */
 .track-thumb-playing {
   display: none;
+}
+.track-page .track-thumb-playing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.5);
 }
 
 .track-thumb {
