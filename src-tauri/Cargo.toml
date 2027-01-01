@@ -1,6 +1,6 @@
 [package]
 name = "Wave"
-version = "1.4.1"
+version = "1.5.0"
 description = "Lightweight Music Player"
 authors = ["BMDarkLight"]
 edition = "2021"
