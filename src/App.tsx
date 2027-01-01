@@ -2840,6 +2840,10 @@ function App() {
             // so opening search from Home shows that view, field focused.
             !(mainSearchOpen && !isMobileLayout()) ? (
             <HomePage
+              onRecent={goRecentlyPlayed}
+              onTrackMenu={openTrackContextMenu}
+              closeTrackMenu={closeTrackContextMenu}
+              menuPath={menuTrackPath}
               libraryPlaylistId={libraryPlaylist?.id ?? null}
               onPlayTrack={(path, tracks) => {
                 const index = Math.max(
@@ -3231,7 +3235,9 @@ function App() {
                   onClose={closeTrackContextMenu}
                   canAddToPlaylist
                   canRemoveFromPlaylist={
-                    !browsing && !isLibraryPlaylistName(selectedPlaylist?.name)
+                    mainView === "playlist" &&
+                    !browsing &&
+                    !isLibraryPlaylistName(selectedPlaylist?.name)
                   }
                   // Already on that album or artist page, unless the menu came
                   // from Now Playing on top of it.

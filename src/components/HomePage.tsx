@@ -25,11 +25,15 @@ import {
   BiRefresh,
   BiSearch,
 } from "react-icons/bi";
+import TrackMenuButton from "./TrackMenuButton";
+import type { ContextMenuAnchor } from "./ContextMenu";
+import { formatTime } from "../utils/format";
 import PullToRefresh from "./PullToRefresh";
 import HomeListening from "./HomeListening";
 import { isMobileLayout } from "../utils/platform";
 import {
   getHomeSuggestions,
+  getRecentlyPlayed,
   getPlaylistTracksById,
   getTrackFullCover,
   listAlbums,
@@ -318,6 +322,10 @@ type HomePageProps = {
   onOpenAlbum: (album: string, albumArtist: string | null) => void;
   onOpenArtist: (artist: string) => void;
   onOpenLibrary: () => void;
+  onRecent: () => void;
+  onTrackMenu: (track: Track, anchor: ContextMenuAnchor) => void;
+  closeTrackMenu: () => void;
+  menuPath: string | null;
   /** Opens the full listening stats. */
   onOpenStats: () => void;
   /** Opens search; the desktop Home has a button for it. */
@@ -363,6 +371,10 @@ export default function HomePage({
   onOpenAlbum,
   onOpenArtist,
   onOpenLibrary,
+  onRecent,
+  onTrackMenu,
+  closeTrackMenu,
+  menuPath,
   onOpenStats,
   onOpenSearch,
   refreshKey,
@@ -371,6 +383,20 @@ export default function HomePage({
   refreshCooldownSeconds,
 }: HomePageProps) {
   const remoteStatus = useContext(RemoteStatusContext);
+  const [recent, setRecent] = useState<Track[]>([]);
+  useEffect(() => {
+    let current = true;
+    void getRecentlyPlayed(4)
+      .then((tracks) => {
+        if (current) setRecent(tracks.slice(0, 4));
+      })
+      .catch(() => {
+        if (current) setRecent([]);
+      });
+    return () => {
+      current = false;
+    };
+  }, [libraryPlaylistId, refreshKey]);
   const initialCache = readHomeCache(libraryPlaylistId);
   const [suggestions, setSuggestions] = useState<HomeSuggestions | null>(
     initialCache?.suggestions ?? null,
@@ -456,7 +482,7 @@ export default function HomePage({
         title="Search"
         onClick={onOpenSearch}
       >
-        <BiSearch /> Search
+        <BiSearch /> Search music
       </button>
       <RefreshButton
         onRefresh={onRefresh}
@@ -528,12 +554,53 @@ export default function HomePage({
     onPlayTrack(featured.path, playable);
   };
 
-  const greeting = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return "Good morning";
-    if (hour < 18) return "Good afternoon";
-    return "Good evening";
-  }, []);
+  function songRow(track: Track, tracks: Track[]) {
+    const reason = unavailableReason(track, remoteStatus);
+    return (
+      <div
+        key={track.path}
+        className="home-song"
+        onContextMenu={(event) => {
+          event.preventDefault();
+          onTrackMenu(track, {
+            left: event.clientX,
+            top: event.clientY,
+            flipAbove: event.clientY,
+          });
+        }}
+      >
+        <button
+          type="button"
+          className="home-song-play"
+          title={reason ?? getTrackTitle(track)}
+          disabled={!!reason}
+          onClick={() =>
+            onPlayTrack(
+              track.path,
+              tracks.filter((item) => !unavailableReason(item, remoteStatus)),
+            )
+          }
+        >
+          <TrackCover track={track} className="home-suggest-thumb" />
+          <span className="home-suggest-text">
+            <CardTitle title={getTrackTitle(track)} />
+            <span className="home-card-meta">
+              {track.artist || "Unknown artist"}
+            </span>
+          </span>
+          <span className="song-length">
+            {formatTime(track.duration_seconds)}
+          </span>
+        </button>
+        <TrackMenuButton
+          track={track}
+          isOpen={menuPath === track.path}
+          onOpen={onTrackMenu}
+          onClose={closeTrackMenu}
+        />
+      </div>
+    );
+  }
 
   const curated = Boolean(suggestions?.curated);
 
@@ -557,8 +624,7 @@ export default function HomePage({
           <>
             <header className="home-header">
               <div>
-                <p className="home-eyebrow">Wave</p>
-                <h1>{greeting}</h1>
+                <h1>Home</h1>
                 <p className="home-sub">Your library is empty</p>
               </div>
               {refreshButton}
@@ -589,82 +655,116 @@ export default function HomePage({
         <>
           <header className="home-header">
             <div>
-              <h1>{greeting}</h1>
+              <h1>Home</h1>
             </div>
             {refreshButton}
           </header>
 
-          {featured && (
-            <section className="home-featured" aria-label="Featured track">
-              <div className="home-featured-art">
-                <TrackCover
-                  track={featured}
-                  className="home-featured-cover"
-                  preferFull
-                />
-                <div className="home-featured-glow" aria-hidden />
-              </div>
-              <div className="home-featured-copy">
-                <p className="home-eyebrow">
-                  {curated && suggestions?.favorite_artist
-                    ? `Because you listen to ${suggestions.favorite_artist.name}`
-                    : curated
-                      ? "Based on what you play"
-                      : "Suggested for you"}
-                </p>
-                <h2 title={getTrackTitle(featured)}>
-                  {getTrackTitle(featured)}
-                </h2>
-                <button
-                  className="home-link"
-                  type="button"
-                  disabled={!featured.artist}
-                  onClick={() =>
-                    featured.artist && onOpenArtist(featured.artist)
-                  }
-                >
-                  {featured.artist || "Unknown artist"}
-                </button>
-                {featured.album && (
+          <div className="home-lead">
+            {featured && (
+              <section className="home-featured" aria-label="Featured track">
+                <div className="home-featured-art">
+                  <TrackCover
+                    track={featured}
+                    className="home-featured-cover"
+                    preferFull
+                  />
+                  <div className="home-featured-glow" aria-hidden />
+                </div>
+                <div className="home-featured-copy">
+                  <p className="home-eyebrow">
+                    {curated && suggestions?.favorite_artist
+                      ? `Because you listen to ${suggestions.favorite_artist.name}`
+                      : curated
+                        ? "Picked for you"
+                        : "Suggested for you"}
+                  </p>
+                  <h2 title={getTrackTitle(featured)}>
+                    {getTrackTitle(featured)}
+                  </h2>
                   <button
-                    className="home-link home-link-muted"
+                    className="home-link"
                     type="button"
+                    disabled={!featured.artist}
                     onClick={() =>
-                      onOpenAlbum(
-                        featured.album,
-                        featured.album_artist || featured.artist,
-                      )
+                      featured.artist && onOpenArtist(featured.artist)
                     }
                   >
-                    {featured.album}
+                    {featured.artist || "Unknown artist"}
                   </button>
-                )}
-                <div className="featured-actions">
-                  <button
-                    disabled={!!unavailableReason(featured, remoteStatus)}
-                    title={
-                      unavailableReason(featured, remoteStatus) ?? undefined
-                    }
-                    className="home-play-btn"
-                    type="button"
-                    onClick={playFeatured}
-                  >
-                    <BiPlay /> Play
-                  </button>
-                  {playable.length > 1 && (
+                  {featured.album && (
                     <button
+                      className="home-link home-link-muted"
                       type="button"
-                      className="home-shuffle"
-                      aria-label="Shuffle recommendations"
-                      title="Shuffle recommendations"
-                      onClick={shuffle}
+                      onClick={() =>
+                        onOpenAlbum(
+                          featured.album,
+                          featured.album_artist || featured.artist,
+                        )
+                      }
                     >
-                      <BiShuffle />
+                      {featured.album}
                     </button>
                   )}
+                  <div className="featured-actions">
+                    <button
+                      disabled={!!unavailableReason(featured, remoteStatus)}
+                      title={
+                        unavailableReason(featured, remoteStatus) ?? undefined
+                      }
+                      className="home-play-btn"
+                      type="button"
+                      onClick={playFeatured}
+                    >
+                      <BiPlay /> Play
+                    </button>
+                    {playable.length > 1 && (
+                      <button
+                        type="button"
+                        className="home-shuffle"
+                        aria-label="Shuffle recommendations"
+                        title="Shuffle recommendations"
+                        onClick={shuffle}
+                      >
+                        <BiShuffle />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </section>
+              </section>
+            )}
+
+            {recent.length > 0 && (
+              <section className="home-recent">
+                <div className="home-section-head">
+                  <h3>Recently played</h3>
+                  <button type="button" onClick={onRecent}>
+                    View all <BiChevronRight />
+                  </button>
+                </div>
+                {recent.map((track) => songRow(track, recent))}
+              </section>
+            )}
+          </div>
+          {albumPicks.length > 0 && (
+            <Shelf title="Albums">
+              {albumPicks.map((album) => (
+                <button
+                  key={`${album.name}-${album.album_artist ?? ""}`}
+                  className="home-track-card"
+                  type="button"
+                  onClick={() => onOpenAlbum(album.name, album.album_artist)}
+                >
+                  <div className="home-track-card-art">
+                    <AlbumCover album={album} className="home-card-cover" />
+                  </div>
+                  <span className="home-card-title">{album.name}</span>
+                  <span className="home-card-meta">
+                    {album.album_artist || album.artist || "Various"}
+                  </span>
+                </button>
+              ))}
+            </Shelf>
           )}
 
           {mixRow.length > 0 && (
@@ -679,7 +779,7 @@ export default function HomePage({
                   onClick={() =>
                     onPlayTrack(track.path, [
                       track,
-                      ...playQueue.filter((t) => t.path !== track.path),
+                      ...playable.filter((t) => t.path !== track.path),
                     ])
                   }
                 >
@@ -702,58 +802,13 @@ export default function HomePage({
             </Shelf>
           )}
 
-          {albumPicks.length > 0 && (
-            <Shelf title="Albums to explore">
-              {albumPicks.map((album) => (
-                <button
-                  key={`${album.name}-${album.album_artist ?? ""}`}
-                  className="home-track-card"
-                  type="button"
-                  onClick={() => onOpenAlbum(album.name, album.album_artist)}
-                >
-                  <div className="home-track-card-art">
-                    <AlbumCover album={album} className="home-card-cover" />
-                  </div>
-                  <span className="home-card-title">{album.name}</span>
-                  <span className="home-card-meta">
-                    {album.album_artist || album.artist || "Various"}
-                  </span>
-                </button>
-              ))}
-            </Shelf>
-          )}
-
           {moreRow.length > 0 && (
-            <section className="home-section home-section-grid">
+            <section className="home-section">
               <div className="home-section-head">
                 <h3>More tracks</h3>
               </div>
-              <div className="home-suggest-grid">
-                {moreRow.map((track) => (
-                  <button
-                    key={`more-${track.path}`}
-                    className="home-suggest-row"
-                    type="button"
-                    onClick={() =>
-                      onPlayTrack(track.path, [
-                        track,
-                        ...playQueue.filter((t) => t.path !== track.path),
-                      ])
-                    }
-                  >
-                    <TrackCover track={track} className="home-suggest-thumb" />
-                    <span className="home-suggest-text">
-                      <CardTitle title={getTrackTitle(track)} />
-                      <span className="home-card-meta">
-                        {track.artist || "Unknown"}
-                        {track.album ? ` · ${track.album}` : ""}
-                      </span>
-                    </span>
-                    <span className="home-suggest-play" aria-hidden>
-                      <BiPlay />
-                    </span>
-                  </button>
-                ))}
+              <div className="more-songs">
+                {moreRow.map((track) => songRow(track, playable))}
               </div>
             </section>
           )}
