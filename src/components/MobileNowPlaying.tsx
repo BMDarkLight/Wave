@@ -602,9 +602,7 @@ export default function MobileNowPlaying({
   // Local flag so drag-dismiss drops pointer-events in the same frame as the
   // gesture (parent `closing` arrives one render later via React state).
   const [pageDismissing, setPageDismissing] = useState(false);
-  // How far the contents had been dragged when the drag closed the page,
-  // so they stay there while it folds instead of springing back up.
-  const [dismissOffset, setDismissOffset] = useState(0);
+  const pageRef = useRef<HTMLDivElement>(null);
   const isPageClosing = closing || pageDismissing;
 
   /** Which sheet the menu shows: volume and EQ, or where music plays. */
@@ -635,8 +633,13 @@ export default function MobileNowPlaying({
   };
 
   const pageDismiss = useDragDismiss({
-    onDismiss: (offset) => {
-      setDismissOffset(offset);
+    onMove: (offset) => {
+      if (pageRef.current)
+        pageRef.current.style.transform = offset
+          ? `translate3d(0,${offset}px,0)`
+          : "";
+    },
+    onDismiss: () => {
       setPageDismissing(true);
       (onDragClose ?? onClose)();
     },
@@ -978,26 +981,6 @@ export default function MobileNowPlaying({
     onEqBandsChange(buildWeightedToneBands(bassGain, gain));
   };
 
-  // Dragging lowers the page's top edge toward the mini player, the same
-  // cut the close fold ends on, so letting go or reaching the bar carries
-  // straight on into the fold with nothing to jump.
-  // The contents ride down with the edge and, below the header, fade as they go
-  // (`--mnp-drag` and `--mnp-drag-progress` in App.css).
-  const dragVars = (offset: number) => ({
-    "--mnp-drag": `${offset}px`,
-    "--mnp-drag-progress": Math.min(1, offset / Math.max(1, dockTop())),
-  });
-  const pageDragStyle = (
-    !isPageClosing && (pageDismiss.dragging || pageDismiss.offset > 0)
-      ? {
-          clipPath: `inset(${pageDismiss.offset}px 0 0 0 round ${Math.min(16, pageDismiss.offset / 4)}px)`,
-          ...dragVars(pageDismiss.offset),
-        }
-      : pageDismissing
-        ? dragVars(dismissOffset)
-        : undefined
-  ) as React.CSSProperties | undefined;
-
   const sheetDragStyle =
     sheetOpen && (sheetDismiss.dragging || sheetDismiss.offset > 0)
       ? { transform: `translateY(${sheetDismiss.offset}px)` }
@@ -1006,7 +989,7 @@ export default function MobileNowPlaying({
   return (
     <div
       className={`mobile-now-playing${entered && !isPageClosing ? " mnp-open" : ""}${isPageClosing ? " mnp-closing" : ""}${view !== "cover" ? " mnp-expanded" : ""}${pageDismiss.dragging ? " mnp-dragging" : ""}`}
-      style={pageDragStyle}
+      ref={pageRef}
     >
       <div className="mnp-header" {...pageDismiss.bind}>
         <button
@@ -1097,7 +1080,7 @@ export default function MobileNowPlaying({
           onTouchStart={lyricsScrollHandlers.onLyricsTouchStart}
           onWheel={lyricsScrollHandlers.onLyricsWheel}
         >
-          {timedLyrics ? (
+          {view !== "lyrics" ? null : timedLyrics ? (
             <LyricsLines
               lines={timedLyrics}
               activeIndex={activeLyricIndex}
@@ -1111,7 +1094,7 @@ export default function MobileNowPlaying({
           ) : (
             <p className="lyrics-empty">No lyrics available</p>
           )}
-          {lyricsText && (
+          {view === "lyrics" && lyricsText && (
             <p className="lyrics-source">
               {lyricsSource === "lrclib"
                 ? "Lyrics provided by LRCLIB"
@@ -1136,7 +1119,7 @@ export default function MobileNowPlaying({
               </button>
             )}
           </div>
-          {shownQueue.length === 0 ? (
+          {view !== "queue" ? null : shownQueue.length === 0 ? (
             <div className="queue-empty">
               <p>Queue is empty</p>
               <span>Add tracks with "Play Next" or "Add to Queue"</span>
@@ -1145,7 +1128,7 @@ export default function MobileNowPlaying({
             <VirtualizedList
               count={shownQueue.length}
               estimateSize={58}
-              overscan={12}
+              overscan={5}
               scrollSelector=".mnp-queue-scroll"
               className="mnp-queue-list"
             >

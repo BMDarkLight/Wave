@@ -6137,68 +6137,43 @@ div.album-hero-cover {
   flex-direction: column;
   padding: max(12px, env(safe-area-inset-top, 0px)) 20px
     calc(max(12px, env(safe-area-inset-bottom, 0px)) + 6px);
-  background: rgba(var(--glass-bar), 0.72);
-  border-top: 1px solid rgba(var(--ink), 0.08);
-  backdrop-filter: blur(28px) saturate(1.6);
-  -webkit-backdrop-filter: blur(28px) saturate(1.6);
+  background:
+    linear-gradient(155deg, rgba(var(--ink), 0.055), transparent 55%),
+    rgb(var(--glass-bar));
   color: var(--text);
   overflow: hidden;
-  /* Closed, the page is cut down to the mini player and tabs, so opening
-     grows it up out of them and closing folds it back in. */
-  clip-path: inset(calc(100% - var(--player-height)) 0 0 0 round 16px);
+  transform: translate3d(0, calc(100% - var(--player-height)), 0);
+  border-radius: 24px 24px 0 0;
   opacity: 0;
   pointer-events: none;
   transition:
-    clip-path 0.4s cubic-bezier(0.32, 0.72, 0, 1),
-    opacity 0.24s ease,
-    transform 0.36s cubic-bezier(0.32, 0.72, 0, 1);
-  will-change: clip-path;
+    transform 0.36s cubic-bezier(0.24, 0.78, 0.22, 1),
+    border-radius 0.32s ease,
+    opacity 0.12s ease 0.21s;
 }
-
-/* The page's contents fade in a beat after it starts growing and fade out
-   before it folds, so nothing appears or vanishes all at once. */
-/* The sheet and its backdrop keep their own slide and fade. */
-.mobile-now-playing > :not(.mnp-sheet, .mnp-sheet-backdrop) {
-  opacity: 0;
-  transition: opacity 0.16s ease;
-}
-
-.mobile-now-playing.mnp-open > :not(.mnp-sheet, .mnp-sheet-backdrop) {
-  opacity: 1;
-  transition: opacity 0.26s ease 0.1s;
-}
-
-/* While the page is dragged down its contents move with the finger. The
-   separate translate property leaves each child's own transform alone. */
-.mobile-now-playing > :not(.mnp-sheet, .mnp-sheet-backdrop) {
-  translate: 0 var(--mnp-drag, 0px);
-}
-
-/* Everything below the header also fades out over the whole drag, so the
-   header is the last thing left as the page reaches the bar. It uses the
-   filter so it stacks with the open and close fade on opacity. */
-.mobile-now-playing > :not(.mnp-header, .mnp-sheet, .mnp-sheet-backdrop) {
-  filter: opacity(calc(1 - var(--mnp-drag-progress, 0)));
-}
-
 .mobile-now-playing.mnp-open {
-  clip-path: inset(0 0 0 0 round 0);
+  transform: translate3d(0, 0, 0);
+  border-radius: 0;
   opacity: 1;
   pointer-events: auto;
+  transition-delay: 0s;
 }
-
-/* Fade only at the end of the fold, once it has shrunk into the bar. */
-.mobile-now-playing.mnp-closing {
-  pointer-events: none;
-  transition:
-    clip-path 0.36s cubic-bezier(0.32, 0.72, 0, 1),
-    opacity 0.2s ease 0.16s,
-    transform 0.36s cubic-bezier(0.32, 0.72, 0, 1);
+.mobile-now-playing > :not(.mnp-sheet, .mnp-sheet-backdrop) {
+  opacity: 0;
+  transition: opacity 0.14s ease;
 }
-
+.mobile-now-playing.mnp-open > :not(.mnp-sheet, .mnp-sheet-backdrop) {
+  opacity: 1;
+  transition: opacity 0.24s ease 0.06s;
+}
 .mobile-now-playing.mnp-dragging {
   transition: none !important;
-  will-change: clip-path;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-now-playing {
+    transform: none;
+    transition: opacity 0.15s ease;
+  }
 }
 
 .mnp-header {
@@ -6219,9 +6194,9 @@ div.album-hero-cover {
 .mnp-header-label {
   font-size: 11px;
   font-weight: 650;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--text);
 }
 
 .mnp-icon-btn {
@@ -11374,11 +11349,6 @@ button.stats-rank-row:hover {
   }
   .mlib-row-count {
     font-variant-numeric: tabular-nums;
-  }
-  .mnp-header-label {
-    letter-spacing: 0.02em;
-    text-transform: none;
-    font-size: 14px;
   }
 }
 

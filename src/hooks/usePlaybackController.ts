@@ -152,7 +152,13 @@ export function usePlaybackController({
     if (seq < appliedSeqRef.current) return;
     appliedSeqRef.current = seq;
     const positionIsCurrent = seekEpoch === seekEpochRef.current;
-    setPlaybackState({ ...emptyPlaybackState, ...state });
+    const next = { ...emptyPlaybackState, ...state };
+    setPlaybackState((last) =>
+      last.position_seconds === next.position_seconds &&
+      JSON.stringify(last) === JSON.stringify(next)
+        ? last
+        : next,
+    );
     if (androidHostRef.current) {
       if ((state.volume ?? 1) !== 1) {
         void setPlayerVolume(1);
@@ -185,7 +191,11 @@ export function usePlaybackController({
   const loadPlaybackMode = async () => {
     try {
       const mode = await getPlaybackMode();
-      setPlaybackMode(mode);
+      setPlaybackMode((last) =>
+        last.shuffle === mode.shuffle && last.repeat === mode.repeat
+          ? last
+          : mode,
+      );
     } catch {
       /* ignore */
     }

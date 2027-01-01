@@ -18,6 +18,8 @@ import {
 type UseDragDismissOptions = {
   /** Receives how far the surface had travelled when it was let go. */
   onDismiss: (offset: number) => void;
+  /** Move a large surface directly without reconciling its children. */
+  onMove?: (offset: number) => void;
   enabled?: boolean;
   /** Downward travel (px) required to dismiss on release. */
   threshold?: number;
@@ -74,12 +76,14 @@ export function armDragDismissGhostClickGuard(timeoutMs = 320): void {
  */
 export function useDragDismiss({
   onDismiss,
+  onMove,
   enabled = true,
   threshold = 110,
   velocityThreshold = 0.55,
   maxOffset,
 }: UseDragDismissOptions) {
-  const [offset, setOffset] = useState(0);
+  const [offset, updateOffset] = useState(0);
+  const setOffset = onMove ?? updateOffset;
   const [dragging, setDragging] = useState(false);
   const activeRef = useRef(false);
   const startYRef = useRef(0);
