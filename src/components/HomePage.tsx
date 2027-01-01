@@ -10,6 +10,7 @@
 
 import {
   useContext,
+  memo,
   useEffect,
   useMemo,
   useRef,
@@ -317,6 +318,7 @@ function CardTitle({ title }: { title: string }) {
 }
 
 type HomePageProps = {
+  active: boolean;
   libraryPlaylistId: string | null;
   onPlayTrack: (path: string, queue: Track[]) => void;
   onOpenAlbum: (album: string, albumArtist: string | null) => void;
@@ -365,7 +367,8 @@ function RefreshButton({
   );
 }
 
-export default function HomePage({
+function HomePage({
+  active,
   libraryPlaylistId,
   onPlayTrack,
   onOpenAlbum,
@@ -385,6 +388,7 @@ export default function HomePage({
   const remoteStatus = useContext(RemoteStatusContext);
   const [recent, setRecent] = useState<Track[]>([]);
   useEffect(() => {
+    if (!active) return;
     let current = true;
     void getRecentlyPlayed(4)
       .then((tracks) => {
@@ -396,7 +400,7 @@ export default function HomePage({
     return () => {
       current = false;
     };
-  }, [libraryPlaylistId, refreshKey]);
+  }, [active, libraryPlaylistId, refreshKey]);
   const initialCache = readHomeCache(libraryPlaylistId);
   const [suggestions, setSuggestions] = useState<HomeSuggestions | null>(
     initialCache?.suggestions ?? null,
@@ -855,3 +859,7 @@ export default function HomePage({
     </main>
   );
 }
+
+// Keep the shelves and scroll positions intact across tab changes. Playback
+// ticks need not reconcile the hidden page.
+export default memo(HomePage, (prev, next) => !prev.active && !next.active);

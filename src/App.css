@@ -12413,3 +12413,10 @@ button.stats-rank-row:hover {
     }
   }
 }
+
+.home-slot:not([hidden]) {
+  display: contents;
+}
+.home-slot[hidden] {
+  display: none;
+}

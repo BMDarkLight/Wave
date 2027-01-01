@@ -1815,7 +1815,15 @@ function App() {
     })();
   };
 
+  const showingHome =
+    mainView === "home" &&
+    !mainSearchOpen &&
+    !mainSearchQuery.trim() &&
+    !viewingAlbum &&
+    !viewingArtist &&
+    !viewingOnline;
   const goHome = () => {
+    if (showingHome && !mobileNavOpen && !menuTrack) return;
     clearBrowse();
     closeMainSearch();
     setMenuTrack(null);
@@ -2359,7 +2367,7 @@ function App() {
   // library's.
   const openArtistOf = (track: Track | null, name: string) => {
     if (!track || !isOnlineSong(track)) {
-      openArtistPage(name);
+      openArtistFromSearch(name);
       return;
     }
     void getOnlineTrackRefs(track.path)
@@ -2376,7 +2384,7 @@ function App() {
     albumArtist: string | null,
   ) => {
     if (!track || !isOnlineSong(track)) {
-      openAlbumPage(name, albumArtist);
+      openAlbumFromSearch(name, albumArtist);
       return;
     }
     void getOnlineTrackRefs(track.path)
@@ -2844,47 +2852,8 @@ function App() {
               refreshKey={browseRefresh}
               playbackState={playbackState}
             />
-          ) : mainView === "home" &&
-            !mainSearchQuery.trim() &&
-            // On desktop the search field sits in the Library view's header,
-            // so opening search from Home shows that view, field focused.
-            !(mainSearchOpen && !isMobileLayout()) ? (
-            <HomePage
-              onRecent={goRecentlyPlayed}
-              onTrackMenu={openTrackContextMenu}
-              closeTrackMenu={closeTrackContextMenu}
-              menuPath={menuTrackPath}
-              libraryPlaylistId={libraryPlaylist?.id ?? null}
-              onPlayTrack={(path, tracks) => {
-                const index = Math.max(
-                  0,
-                  tracks.findIndex((t) => t.path === path),
-                );
-                void playTracks(
-                  tracks.map((t) => t.path),
-                  index,
-                ).then(() => {
-                  updatePlaybackState();
-                  loadQueueTracks();
-                });
-              }}
-              onOpenAlbum={(name, albumArtist) => {
-                openAlbumPage(name, albumArtist);
-              }}
-              onOpenArtist={(name) => {
-                openArtistPage(name);
-              }}
-              onOpenLibrary={() => {
-                if (libraryPlaylist) handleSelectPlaylist(libraryPlaylist.id);
-              }}
-              onOpenStats={goStats}
-              onOpenSearch={openMainSearch}
-              refreshKey={homeRefreshKey}
-              onRefresh={() => void libraryRefresh.refresh()}
-              refreshing={libraryRefresh.refreshing}
-              refreshCooldownSeconds={libraryRefresh.cooldownSeconds}
-            />
-          ) : (mainView === "recently_played" || mainView === "most_played") &&
+          ) : showingHome ? null : (mainView === "recently_played" ||
+              mainView === "most_played") &&
             !mainSearchQuery.trim() ? (
             <PlayedTracksPage
               mode={mainView}
@@ -3153,6 +3122,45 @@ function App() {
               }
             />
           )}
+
+          <div className="home-slot" hidden={!showingHome}>
+            <HomePage
+              active={showingHome}
+              onRecent={goRecentlyPlayed}
+              onTrackMenu={openTrackContextMenu}
+              closeTrackMenu={closeTrackContextMenu}
+              menuPath={menuTrackPath}
+              libraryPlaylistId={libraryPlaylist?.id ?? null}
+              onPlayTrack={(path, tracks) => {
+                const index = Math.max(
+                  0,
+                  tracks.findIndex((t) => t.path === path),
+                );
+                void playTracks(
+                  tracks.map((t) => t.path),
+                  index,
+                ).then(() => {
+                  updatePlaybackState();
+                  loadQueueTracks();
+                });
+              }}
+              onOpenAlbum={(name, albumArtist) => {
+                openAlbumPage(name, albumArtist);
+              }}
+              onOpenArtist={(name) => {
+                openArtistPage(name);
+              }}
+              onOpenLibrary={() => {
+                if (libraryPlaylist) handleSelectPlaylist(libraryPlaylist.id);
+              }}
+              onOpenStats={goStats}
+              onOpenSearch={openMainSearch}
+              refreshKey={homeRefreshKey}
+              onRefresh={() => void libraryRefresh.refresh()}
+              refreshing={libraryRefresh.refreshing}
+              refreshCooldownSeconds={libraryRefresh.cooldownSeconds}
+            />
+          </div>
 
           {(rightPanelOpen || rightPanelClosing) && (
             <div
