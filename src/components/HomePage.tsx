@@ -12,10 +12,19 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { BiPlay, BiMusic, BiRefresh, BiSearch } from "react-icons/bi";
+import {
+  BiChevronLeft,
+  BiChevronRight,
+  BiShuffle,
+  BiPlay,
+  BiMusic,
+  BiRefresh,
+  BiSearch,
+} from "react-icons/bi";
 import PullToRefresh from "./PullToRefresh";
 import HomeListening from "./HomeListening";
 import { isMobileLayout } from "../utils/platform";
@@ -88,6 +97,63 @@ function shufflePickPreferring<T>(
   const preferred = shufflePick(rich, count);
   if (preferred.length >= count) return preferred;
   return [...preferred, ...shufflePick(rest, count - preferred.length)];
+}
+
+function Shelf({ title, children }: { title: string; children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: true });
+  useEffect(() => {
+    const el = row.current!;
+    const measure = () => {
+      const start = el.scrollLeft <= 1;
+      const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
+      setEdges((old) =>
+        old.start === start && old.end === end ? old : { start, end },
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    el.addEventListener("scroll", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", measure);
+    };
+  }, [children]);
+  function page(direction: number) {
+    const el = row.current!;
+    el.scrollBy({ left: direction * el.clientWidth * 0.85 });
+  }
+  return (
+    <section className="home-section" aria-label={title}>
+      <div className="home-section-head">
+        <h3>{title}</h3>
+        {!(edges.start && edges.end) && (
+          <div className="shelf-nav">
+            <button
+              type="button"
+              aria-label={`Previous in ${title}`}
+              disabled={edges.start}
+              onClick={() => page(-1)}
+            >
+              <BiChevronLeft />
+            </button>
+            <button
+              type="button"
+              aria-label={`Next in ${title}`}
+              disabled={edges.end}
+              onClick={() => page(1)}
+            >
+              <BiChevronRight />
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="home-card-row" ref={row}>
+        {children}
+      </div>
+    </section>
+  );
 }
 
 const AlbumCover = ({
@@ -384,13 +450,13 @@ export default function HomePage({
   const refreshButton = mobile ? null : (
     <div className="home-header-actions">
       <button
-        className="home-refresh-btn"
+        className="home-refresh-btn home-search"
         type="button"
         aria-label="Search"
         title="Search"
         onClick={onOpenSearch}
       >
-        <BiSearch />
+        <BiSearch /> Search
       </button>
       <RefreshButton
         onRefresh={onRefresh}
@@ -449,9 +515,17 @@ export default function HomePage({
     return out;
   }, [featured, mixRow, moreRow]);
 
+  const playable = playQueue.filter(
+    (track) => !unavailableReason(track, remoteStatus),
+  );
+  const shuffle = () => {
+    const queue = shufflePick(playable, playable.length);
+    if (queue.length) onPlayTrack(queue[0].path, queue);
+  };
+
   const playFeatured = () => {
     if (!featured) return;
-    onPlayTrack(featured.path, playQueue.length ? playQueue : [featured]);
+    onPlayTrack(featured.path, playable);
   };
 
   const greeting = useMemo(() => {
@@ -461,7 +535,6 @@ export default function HomePage({
     return "Good evening";
   }, []);
 
-  const trackCount = fallbackTracks.length || playQueue.length;
   const curated = Boolean(suggestions?.curated);
 
   if (loading) {
@@ -516,13 +589,7 @@ export default function HomePage({
         <>
           <header className="home-header">
             <div>
-              <p className="home-eyebrow">Wave</p>
               <h1>{greeting}</h1>
-              <p className="home-sub">
-                {curated
-                  ? "Based on what you play"
-                  : `From the ${trackCount.toLocaleString()} tracks in your library`}
-              </p>
             </div>
             {refreshButton}
           </header>
@@ -572,102 +639,94 @@ export default function HomePage({
                     {featured.album}
                   </button>
                 )}
-                <button
-                  className="home-play-btn"
-                  type="button"
-                  onClick={playFeatured}
-                >
-                  <BiPlay /> Play
-                </button>
+                <div className="featured-actions">
+                  <button
+                    disabled={!!unavailableReason(featured, remoteStatus)}
+                    title={
+                      unavailableReason(featured, remoteStatus) ?? undefined
+                    }
+                    className="home-play-btn"
+                    type="button"
+                    onClick={playFeatured}
+                  >
+                    <BiPlay /> Play
+                  </button>
+                  {playable.length > 1 && (
+                    <button
+                      type="button"
+                      className="home-shuffle"
+                      aria-label="Shuffle recommendations"
+                      title="Shuffle recommendations"
+                      onClick={shuffle}
+                    >
+                      <BiShuffle />
+                    </button>
+                  )}
+                </div>
               </div>
             </section>
           )}
 
           {mixRow.length > 0 && (
-            <section className="home-section">
-              <div className="home-section-head">
-                <h3>Mix for you</h3>
-                <p>
-                  {curated
-                    ? "Songs you play all the way through"
-                    : "A random mix from your library"}
-                </p>
-              </div>
-              <div className="home-card-row">
-                {mixRow.map((track) => (
-                  <button
-                    key={`mix-${track.path}`}
-                    className={`home-track-card ${unavailableReason(track, remoteStatus) ? "track-unavailable" : ""}`}
-                    type="button"
-                    title={unavailableReason(track, remoteStatus) ?? undefined}
-                    disabled={unavailableReason(track, remoteStatus) !== null}
-                    onClick={() =>
-                      onPlayTrack(track.path, [
-                        track,
-                        ...playQueue.filter((t) => t.path !== track.path),
-                      ])
-                    }
-                  >
-                    <div className="home-track-card-art">
-                      <TrackCover
-                        track={track}
-                        className="home-card-cover"
-                        preferFull
-                      />
-                      <span className="home-card-play" aria-hidden>
-                        <BiPlay />
-                      </span>
-                    </div>
-                    <CardTitle title={getTrackTitle(track)} />
-                    <span className="home-card-meta">
-                      {track.artist || "Unknown"}
+            <Shelf title="Mix for you">
+              {mixRow.map((track) => (
+                <button
+                  key={`mix-${track.path}`}
+                  className={`home-track-card ${unavailableReason(track, remoteStatus) ? "track-unavailable" : ""}`}
+                  type="button"
+                  title={unavailableReason(track, remoteStatus) ?? undefined}
+                  disabled={unavailableReason(track, remoteStatus) !== null}
+                  onClick={() =>
+                    onPlayTrack(track.path, [
+                      track,
+                      ...playQueue.filter((t) => t.path !== track.path),
+                    ])
+                  }
+                >
+                  <div className="home-track-card-art">
+                    <TrackCover
+                      track={track}
+                      className="home-card-cover"
+                      preferFull
+                    />
+                    <span className="home-card-play" aria-hidden>
+                      <BiPlay />
                     </span>
-                  </button>
-                ))}
-              </div>
-            </section>
+                  </div>
+                  <CardTitle title={getTrackTitle(track)} />
+                  <span className="home-card-meta">
+                    {track.artist || "Unknown"}
+                  </span>
+                </button>
+              ))}
+            </Shelf>
           )}
 
           {albumPicks.length > 0 && (
-            <section className="home-section">
-              <div className="home-section-head">
-                <h3>Albums to explore</h3>
-                <p>
-                  {curated
-                    ? "Albums you play the most"
-                    : "A random album to start with"}
-                </p>
-              </div>
-              <div className="home-card-row">
-                {albumPicks.map((album) => (
-                  <button
-                    key={`${album.name}-${album.album_artist ?? ""}`}
-                    className="home-track-card"
-                    type="button"
-                    onClick={() => onOpenAlbum(album.name, album.album_artist)}
-                  >
-                    <div className="home-track-card-art">
-                      <AlbumCover album={album} className="home-card-cover" />
-                    </div>
-                    <span className="home-card-title">{album.name}</span>
-                    <span className="home-card-meta">
-                      {album.album_artist || album.artist || "Various"}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </section>
+            <Shelf title="Albums to explore">
+              {albumPicks.map((album) => (
+                <button
+                  key={`${album.name}-${album.album_artist ?? ""}`}
+                  className="home-track-card"
+                  type="button"
+                  onClick={() => onOpenAlbum(album.name, album.album_artist)}
+                >
+                  <div className="home-track-card-art">
+                    <AlbumCover album={album} className="home-card-cover" />
+                  </div>
+                  <span className="home-card-title">{album.name}</span>
+                  <span className="home-card-meta">
+                    {album.album_artist || album.artist || "Various"}
+                  </span>
+                </button>
+              ))}
+            </Shelf>
           )}
 
           {moreRow.length > 0 && (
             <section className="home-section home-section-grid">
               <div className="home-section-head">
-                <h3>More to dig into</h3>
-                <p>
-                  {curated
-                    ? "More based on what you play"
-                    : "More random tracks"}
-                </p>
+                <h3>More tracks</h3>
               </div>
               <div className="home-suggest-grid">
                 {moreRow.map((track) => (
@@ -700,48 +759,39 @@ export default function HomePage({
           )}
 
           {discoveryRow.length > 0 && (
-            <section
-              className="home-section"
-              aria-label="Artists you might also like"
-            >
-              <div className="home-section-head">
-                <h3>You might also like</h3>
-                <p>Similar artists based on what you listen to</p>
-              </div>
-              <div className="home-card-row">
-                {discoveryRow.map((artist) => {
-                  const key = `${artist.name}-${artist.similar_to}`;
-                  const showCover =
-                    Boolean(artist.cover_url) && !brokenCovers.has(key);
-                  return (
-                    <div key={key} className="home-discovery-card">
-                      <div className="home-discovery-art">
-                        {showCover ? (
-                          <img
-                            src={artist.cover_url ?? undefined}
-                            alt=""
-                            loading="lazy"
-                            onError={() =>
-                              setBrokenCovers((prev) => {
-                                const next = new Set(prev);
-                                next.add(key);
-                                return next;
-                              })
-                            }
-                          />
-                        ) : (
-                          <BiMusic aria-hidden />
-                        )}
-                      </div>
-                      <span className="home-card-title">{artist.name}</span>
-                      <span className="home-card-meta">
-                        Similar to {artist.similar_to}
-                      </span>
+            <Shelf title="Similar artists">
+              {discoveryRow.map((artist) => {
+                const key = `${artist.name}-${artist.similar_to}`;
+                const showCover =
+                  Boolean(artist.cover_url) && !brokenCovers.has(key);
+                return (
+                  <div key={key} className="home-discovery-card">
+                    <div className="home-discovery-art">
+                      {showCover ? (
+                        <img
+                          src={artist.cover_url ?? undefined}
+                          alt=""
+                          loading="lazy"
+                          onError={() =>
+                            setBrokenCovers((prev) => {
+                              const next = new Set(prev);
+                              next.add(key);
+                              return next;
+                            })
+                          }
+                        />
+                      ) : (
+                        <BiMusic aria-hidden />
+                      )}
                     </div>
-                  );
-                })}
-              </div>
-            </section>
+                    <span className="home-card-title">{artist.name}</span>
+                    <span className="home-card-meta">
+                      Similar to {artist.similar_to}
+                    </span>
+                  </div>
+                );
+              })}
+            </Shelf>
           )}
 
           <HomeListening refreshKey={refreshKey} onOpenStats={onOpenStats} />
