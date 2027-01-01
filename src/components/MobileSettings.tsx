@@ -253,7 +253,9 @@ function ScrollSafeRange({
   };
 
   const scrollParentOf = (el: HTMLElement | null) =>
-    el?.closest(".mset-scroll") as HTMLElement | null;
+    el?.closest(
+      ".mset-embedded, .mobile-settings-page:not(.mset-embedded) .mset-scroll",
+    ) as HTMLElement | null;
 
   const disarm = () => {
     clearArmTimer();

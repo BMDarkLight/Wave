@@ -258,6 +258,9 @@ export function OnlineArtistView({
   return (
     <div className="main-content page-with-float-back playlist-page">
       <BackButton onBack={onBack} />
+      <div className="browse-heading" aria-hidden>
+        <span>{page.name || name}</span>
+      </div>
       <div className="artist-hero online-artist-hero">
         {page.picture_url && (
           <img
@@ -360,6 +363,9 @@ export function OnlineAlbumView({
   return (
     <div className="main-content page-with-float-back playlist-page">
       <BackButton onBack={onBack} />
+      <div className="browse-heading" aria-hidden>
+        <span>{page.title || name}</span>
+      </div>
       <div className="album-hero">
         {page.cover_url ? (
           <img className="album-hero-cover" src={page.cover_url} alt="" />

@@ -233,6 +233,9 @@ export default function AlbumPage({
           <BiEditAlt />
         </button>
       )}
+      <div className="browse-heading" aria-hidden>
+        <span>{album}</span>
+      </div>
       <div className="album-hero">
         <Artwork
           track={coverTrack}

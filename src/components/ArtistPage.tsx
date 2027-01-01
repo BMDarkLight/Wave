@@ -204,6 +204,9 @@ export default function ArtistPage({
       </button>
 
       {/* Artist hero */}
+      <div className="browse-heading" aria-hidden>
+        <span>{artist}</span>
+      </div>
       <div className="artist-hero">
         <h1 className="artist-hero-title">{artist}</h1>
         <div className="artist-hero-meta">

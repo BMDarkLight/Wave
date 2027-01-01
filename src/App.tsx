@@ -2676,6 +2676,24 @@ function App() {
     <RemoteStatusContext.Provider value={remoteStatus}>
       <SongCouplingContext.Provider value={activeCouples}>
         <div
+          onScrollCapture={(event) => {
+            const page = event.target;
+            if (
+              !(page instanceof HTMLElement) ||
+              !page.matches(".main-content") ||
+              isMobileLayout()
+            )
+              return;
+            const top = page.scrollTop;
+            const hero = page.classList.contains("page-with-float-back")
+              ? page.querySelector<HTMLElement>(".artist-hero, .album-hero")
+              : null;
+            page.classList.toggle("heading-scrolled", top > 6);
+            const threshold = hero ? hero.offsetHeight - 28 : 60;
+            if (top > threshold) page.classList.add("heading-compact");
+            else if (top < threshold - 20)
+              page.classList.remove("heading-compact");
+          }}
           className={`app-container${compactSidebar ? " compact-sidebar" : ""}${dragging ? " resizing" : ""}${mobileNavOpen ? " nav-open" : ""}${rightPanelOpen || rightPanelClosing ? " panel-open" : ""}${rightPanelClosing ? " panel-closing" : ""}${mobilePlayerOpen && currentTrack && !mobilePlayerClosing ? " now-playing-open" : ""}`}
           style={
             {
