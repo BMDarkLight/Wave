@@ -388,6 +388,11 @@ shows its original playlist position.
 
 <img src="docs/screenshots/desktop-playlist.png" alt="Playlist artwork with the desktop sidebar collapsed" width="100%">
 
+With both sidebars open, Wave hides the album column when space is tight.
+The number column grows to fit the longest position in the playlist.
+
+<img src="docs/screenshots/desktop-playlist-compact.png" alt="Four-digit playlist positions beside cover art with Lyrics open" width="100%">
+
 Create, rename, delete, import, and export playlists (`m3u` and `json`).
 **Favorites** and **All Local Files** are permanent seeded playlists. Any playlist
 can be *linked to a folder* — Wave then re-scans that folder on demand and keeps
