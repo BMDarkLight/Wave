@@ -1,0 +1,90 @@
+name: iOS Build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+          components: llvm-tools
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Install iOS build tools
+        run: |
+          for tool in xcodegen libimobiledevice cocoapods; do
+            brew list --versions "$tool" >/dev/null || brew install "$tool"
+          done
+      - name: Build unsigned iPhone and iPad package
+        run: bash scripts/build-ios.sh device
+      - name: Build Apple silicon simulator app
+        run: bash scripts/build-ios.sh simulator
+      - name: Launch Wave on an iPhone simulator
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | jq -er '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last.udid')
+          xcrun simctl boot "$device" || xcrun simctl bootstatus "$device" -b
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" src-tauri/target/aarch64-apple-ios-sim/xcode/products/Wave.app
+          pid=$(xcrun simctl launch "$device" app.bmdarklight.wave | awk '{print $NF}')
+          sleep 12
+          kill -0 "$pid"
+          xcrun simctl io "$device" screenshot iphone.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wave-ios
+          path: |
+            build/ios/*
+            iphone.png
+          if-no-files-found: error
+
+  attach:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: ios
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wave-ios
+      - name: Attach both packages to the matching draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version=${TAG#v}
+          ipa="build/ios/Wave_${version}_ios_arm64_unsigned.ipa"
+          sim="build/ios/Wave_${version}_ios_simulator_arm64.zip"
+          unzip -tq "$ipa"
+          unzip -tq "$sim"
+          for attempt in {1..40}; do
+            if gh release view "$TAG" --json isDraft --jq .isDraft | grep -qx true; then
+              gh release upload "$TAG" "$ipa" "$sim" --clobber
+              exit 0
+            fi
+            sleep 15
+          done
+          exit 1
