@@ -12583,7 +12583,7 @@ button.stats-rank-row:hover {
     align-items: center;
   }
   .controls-left button {
-    height: 32px;
+    height: 100%;
     width: 28px;
   }
   .window-strip:is(.controls-native, .controls-left)::before {
@@ -12640,33 +12640,37 @@ button.stats-rank-row:hover {
     left: 0;
     top: 0;
   }
-  /* Keep the window buttons on the same baseline as the page actions.
-     With a panel open its toolbar takes over the right edge. */
+  /* The window targets reach the edges, including the top-right pixel
+     when maximized. Keep the drag region out of their hit boxes. */
   .window-strip.controls-right {
-    inset: 31px 18px auto auto;
+    inset: 0 0 auto auto;
     width: max-content;
-    height: 32px;
+    height: 54px;
     align-items: center;
-    gap: 2px;
+    --caption-width: 38px;
   }
   .controls-right button {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
+    width: var(--caption-width);
+    height: 100%;
+    padding: 0;
     color: var(--text);
   }
   .controls-right::after {
     content: "";
     position: fixed;
-    inset: 0 0 auto;
-    height: 16px;
+    inset: 0 calc(3 * var(--caption-width)) auto 0;
+    height: 8px;
   }
   .controls-right::before {
     content: "";
     height: 18px;
     width: 1px;
     background: rgba(var(--ink), 0.18);
-    margin-right: 8px;
+    margin-right: 6px;
+  }
+  .app-container:has(.controls-right) .main-content > .home-header {
+    padding-top: 8px;
+    padding-bottom: 14px;
   }
   .app-container:has(.controls-right):not(.panel-open)
     .main-content
@@ -12677,10 +12681,6 @@ button.stats-rank-row:hover {
     .page-with-float-back
     > .page-float-mashup {
     margin-right: 144px;
-  }
-  .panel-open .window-strip.controls-right {
-    top: 16px;
-    right: 10px;
   }
   .app-container:has(.controls-right)
     .right-panel-content
@@ -12717,13 +12717,8 @@ button.stats-rank-row:hover {
     grid-column: 1 / 3;
     padding-right: var(--section-inset);
   }
-  .window-strip.controls-left {
-    justify-content: center;
-  }
-  .app-container:not(.compact-sidebar) .window-strip.controls-left {
-    justify-content: flex-end;
-    padding-left: 8px;
-    width: auto;
+  .app-container:not(.compact-sidebar) .controls-left button {
+    width: 34px;
   }
   .app-container .mobile-settings-page.mset-embedded .mset-scroll {
     padding: 12px var(--page-edge) calc(var(--player-height) + 28px);
@@ -12758,10 +12753,12 @@ button.stats-rank-row:hover {
     padding-inline: 12px;
     z-index: 150;
   }
+  .app-container:has(.window-strip) .window-strip:not(.controls-native) {
+    padding-inline: 0;
+  }
   .window-strip button {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
+    width: 38px;
+    height: 100%;
   }
 }
 
