@@ -15,6 +15,37 @@ wave playback play
 
 ---
 
+## iOS
+
+Download the [release](https://github.com/BMDarkLight/Wave/releases/latest)
+for the target you want. Both builds require iOS 15 or later.
+
+- **iPhone or iPad**. The file ending in `_ios_arm64_unsigned.ipa` needs an
+  Apple signing identity and a provisioning profile covering the device.
+  Sign it with your own development setup before installing. This download
+  does not install directly from Safari.
+- **Simulator on an Apple silicon Mac**. Unzip the file ending in
+  `_ios_simulator_arm64.zip`. Boot an iPhone simulator in Xcode, then run
+  `xcrun simctl install booted Wave.app` followed by
+  `xcrun simctl launch booted app.bmdarklight.wave`.
+
+To build from source on macOS, install Xcode, Node.js, Rust through rustup,
+XcodeGen, CocoaPods and libimobiledevice. Put rustup’s toolchain first on
+your PATH. Run these commands from the repository root.
+
+```bash
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+rustup component add llvm-tools
+npm ci
+bash scripts/build-ios.sh device
+bash scripts/build-ios.sh simulator
+```
+
+Find both packages in `build/ios`. For development on a connected device,
+configure your Apple team in Xcode and use
+`npm run tauri -- ios dev` after iOS initialization. See
+[Tauri’s iOS signing guide](https://v2.tauri.app/distribute/sign/ios/).
+
 ## Linux
 
 ### Debian / Ubuntu / Mint

@@ -9,6 +9,7 @@ catalogs — in a single portable app built on Rust + Tauri + React.
 
 [![Build](https://github.com/BMDarkLight/Wave/actions/workflows/build.yml/badge.svg)](https://github.com/BMDarkLight/Wave/actions/workflows/build.yml)
 [![Android Build](https://github.com/BMDarkLight/Wave/actions/workflows/android.yml/badge.svg)](https://github.com/BMDarkLight/Wave/actions/workflows/android.yml)
+[![iOS Build](https://github.com/BMDarkLight/Wave/actions/workflows/ios.yml/badge.svg)](https://github.com/BMDarkLight/Wave/actions/workflows/ios.yml)
 [![Rust](https://github.com/BMDarkLight/Wave/actions/workflows/rust.yml/badge.svg)](https://github.com/BMDarkLight/Wave/actions/workflows/rust.yml)
 [![Frontend](https://github.com/BMDarkLight/Wave/actions/workflows/frontend.yml/badge.svg)](https://github.com/BMDarkLight/Wave/actions/workflows/frontend.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
@@ -36,6 +37,8 @@ catalogs — in a single portable app built on Rust + Tauri + React.
   - [Listening stats](#listening-stats)
   - [Desktop & OS integration](#desktop--os-integration)
   - [Command line](#command-line)
+- [iOS](#ios)
+- [Bluetooth sync](#bluetooth-sync)
 - [Android](#android)
 - [Command line interface](#command-line-interface)
   - [Library](#library)
@@ -62,12 +65,14 @@ Wave installs as a normal desktop app and puts a `wave` command on your `PATH`.
 
 | Platform    | Install                                                         |
 | ----------- | --------------------------------------------------------------- |
-| Debian/Ubuntu | `sudo apt install ./Wave_1.5.1_amd64.deb`                      |
-| Fedora/RHEL | `sudo dnf install ./Wave-1.5.1-1.x86_64.rpm`                     |
+| Debian/Ubuntu | `sudo apt install ./Wave_1.5.2_amd64.deb`                      |
+| Fedora/RHEL | `sudo dnf install ./Wave-1.5.2-1.x86_64.rpm`                     |
 | Arch        | `yay -S wave-music-player-bin`                                   |
 | Flatpak     | `flatpak install app.bmdarklight.wave`                           |
 | AppImage    | download, `chmod +x`, run                                        |
 | macOS       | `brew install --cask wave`, or the `.dmg`                        |
+| iOS | [Unsigned device IPA and Apple silicon simulator build](docs/INSTALL.md#ios) |
+| Android | Install the APK for your device architecture |
 | Windows     | `winget install BMDarkLight.Wave`, `choco install wave`, or the installer |
 
 Grab the packages from the [latest release](https://github.com/BMDarkLight/Wave/releases).
@@ -83,13 +88,13 @@ live.
 | | |
 |---|---|
 | 🎧 **Offline-first** | Your library is local files plus a SQLite index. No account, no server, no telemetry. |
-| ⚡ **Native audio** | Rodio + Symphonia + CPAL on desktop, Media3 ExoPlayer on Android. No web audio stack. |
+| ⚡ **Native audio** | Rodio + Symphonia + CPAL on desktop and iOS, Media3 ExoPlayer on Android. No web audio stack. |
 | 🔍 **Three-tier search** | Filters the current view, then the whole library (lyrics included), then — only if you ask — the internet. |
 | 🎚️ **Real DSP** | 10-band biquad equalizer, crossfade, gapless playback, and loudness normalization. |
 | 📝 **Synced lyrics** | Auto-fetched from LRCLIB, highlighted line by line, importable and exportable. |
 | 🌐 **Free catalogs** | Stream or download full-length tracks from Internet Archive, Audius, ccMixter, and Wikimedia Commons, and with Online play any song on Deezer. No keys or accounts. Off by default. |
 | 🗄️ **Your own server** | Add a Plex, Jellyfin, Emby, Navidrome or other Subsonic server, a WebDAV folder, a DLNA server, Kodi, or an Audius account, and its music joins your library, streaming as it plays and cached for offline. Off by default. |
-| 📱 **One codebase** | Windows, macOS, Linux, and Android — desktop and touch layouts from the same UI. |
+| 📱 **One codebase** | Windows, macOS, Linux, Android, and iOS — desktop and touch layouts from the same UI. |
 | 🪶 **Portable** | A single native binary; no Electron, no heavy runtime. |
 
 ---
@@ -449,6 +454,35 @@ backend for scripts and other programs. See
 <img src="docs/screenshots/cli-landing.png" alt="wave --cli: the Wave mark, a summary of the library and what is playing, and the first commands to try" width="100%">
 
 ---
+
+## iOS
+
+Wave runs on iPhone and iPad with iOS 15 or later. Add songs or a folder
+through Files. Wave copies external imports into **On My iPhone → Wave → Imports**
+(or **On My iPad**) so they stay available after the picker closes. Changes to
+the original folder do not automatically update the copy. Files already in
+Wave’s Documents folder can be added directly.
+
+Playback supports background audio, lock screen controls and Bluetooth.
+The device IPA is **unsigned** and requires signing before installation. See
+[installing on iOS](docs/INSTALL.md#ios) for the simulator and device builds.
+
+## Bluetooth sync
+
+Connect your headphones or speaker before starting. On Android, open
+**Settings → Audio output** to choose a connected Bluetooth device or follow
+the system default. If a device is missing, enable **Media audio** for it in
+Android’s Bluetooth settings. Disconnecting a selected device pauses playback
+and returns Wave to the system default.
+
+In **Settings → Bluetooth sync**, start the metronome and move **Visual delay**
+until the flash coincides with the click. Fine-tune in 5 ms steps, then stop
+the test. The saved delay adjusts lyrics, waveform and progress without moving
+the song’s playback position. On phones this follows Bluetooth routing.
+Desktop settings follow Wave’s selected output. If your system default switches
+to wired audio, use **Reset** to clear the delay.
+
+<img src="docs/screenshots/android-bluetooth-sync.png" alt="Android audio output selection and Bluetooth timing test" width="320">
 
 ## Android
 
