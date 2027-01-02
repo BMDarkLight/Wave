@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { visualDelayMs } from "../utils/audioSync";
 import {
   getPlaybackLevel,
   getWaveform,
@@ -184,12 +185,18 @@ function WaveformCanvas({
     }
     let stopped = false;
     let waiting = false;
+    const samples: { at: number; value: number }[] = [];
     const timer = window.setInterval(() => {
       if (waiting) return;
       waiting = true;
       getPlaybackLevel()
         .then((level) => {
-          if (!stopped) measuredLevel.current = level;
+          if (stopped) return;
+          const now = performance.now();
+          samples.push({ at: now, value: level });
+          const cutoff = now - visualDelayMs();
+          while (samples.length && samples[0].at <= cutoff)
+            measuredLevel.current = samples.shift()!.value;
         })
         .catch(() => {})
         .finally(() => {

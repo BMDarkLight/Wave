@@ -43,6 +43,7 @@ import {
 } from "../utils/player";
 import { formatInvokeError } from "../utils/errors";
 import { emptyPlaybackState } from "../utils/track";
+import { useOutputDelay } from "../utils/audioSync";
 import { endSeekGesture, isSeeking } from "../utils/seekGesture";
 import type { ContextMenuAnchor } from "../components/ContextMenu";
 import type { SortDirection } from "../components/LibraryTrackList";
@@ -127,7 +128,12 @@ export function usePlaybackController({
   const canSkip = hasActiveQueue || playlist.length > 0;
   const displayDuration =
     playbackState.duration_seconds ?? currentTrack?.duration_seconds ?? 0;
-  const displayPosition = Math.min(seekValue, displayDuration || seekValue);
+  const delayMs = useOutputDelay(playbackState.output_device_name);
+  const position = Math.min(seekValue, displayDuration || seekValue);
+  const displayPosition =
+    playbackState.is_playing && !playbackState.cast_device && !isSeeking()
+      ? Math.max(0, position - (delayMs * (playbackState.speed || 1)) / 1000)
+      : position;
 
   // Answers to playback polls can come back out of order when the backend is
   // busy, and one sent before a seek still carries the old position. Either
@@ -365,7 +371,7 @@ export function usePlaybackController({
   handlePlayPauseRef.current = handlePlayPause;
   handleSeekRef.current = handleSeek;
   mediaKeysRef.current = {
-    position: displayPosition,
+    position,
     duration: displayDuration,
     hasTrack: Boolean(playbackState.current_path),
   };

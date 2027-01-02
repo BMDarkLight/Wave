@@ -197,6 +197,51 @@ public final class WaveExoPlayer {
         return applied[0];
     }
 
+    @SuppressWarnings("deprecation")
+    public boolean bluetoothOutput() {
+        if (preferredOutput != null) return true;
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            for (AudioDeviceInfo device : audioManager().getAudioDevicesForAttributes(mediaAttributes())) {
+                if (isBluetooth(device)) return true;
+            }
+            return false;
+        }
+        return audioManager().isBluetoothA2dpOn();
+    }
+
+    private static android.media.AudioAttributes mediaAttributes() {
+        return new android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build();
+    }
+
+    // The WebView may be on a different route from ExoPlayer. Use the same
+    // media attributes and preferred device for the calibration signal.
+    public void calibrationClick() {
+        short[] samples = new short[1200];
+        for (int i = 0; i < samples.length; i++) {
+            samples[i] = (short) (5000 * Math.sin(2 * Math.PI * 1000 * i / 48000) * Math.exp(-i / 260.0));
+        }
+        android.media.AudioTrack click = new android.media.AudioTrack.Builder()
+                .setAudioAttributes(mediaAttributes())
+                .setAudioFormat(new android.media.AudioFormat.Builder()
+                        .setSampleRate(48000)
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(samples.length * 2)
+                .setTransferMode(android.media.AudioTrack.MODE_STATIC).build();
+        try {
+            click.setPreferredDevice(preferredOutput);
+            if (click.write(samples, 0, samples.length) != samples.length) {
+                throw new IllegalStateException("Could not write the calibration click");
+            }
+            click.play();
+        } finally {
+            mainHandler.postDelayed(click::release, 850);
+        }
+    }
+
     public String outputRoutes() {
         org.json.JSONArray devices = new org.json.JSONArray();
         for (AudioDeviceInfo device : audioManager().getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {

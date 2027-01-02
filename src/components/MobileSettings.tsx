@@ -12,6 +12,7 @@
 // crossfade, audio output (desktop/non-Android), and app reset.
 import { useBackLayer } from "../utils/backLayers";
 import AndroidAudioOutput from "./AndroidAudioOutput";
+import AudioSync from "./AudioSync";
 import {
   useEffect,
   useId,
@@ -1573,6 +1574,7 @@ export default function MobileSettings({
         </section>
 
         {onAndroid && <AndroidAudioOutput />}
+        <AudioSync android={onAndroid} output={currentOutputDevice} />
         {showAudioOutput && (
           <section className="mset-section">
             <h2>

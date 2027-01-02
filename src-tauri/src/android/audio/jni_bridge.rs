@@ -735,3 +735,12 @@ pub async fn select_android_output(id: i32) -> Result<(), String> {
     })
     .await
 }
+
+pub fn bluetooth_output() -> Result<bool, String> {
+    with_player(|p| p.call_bool("bluetoothOutput"))
+}
+
+#[tauri::command]
+pub async fn calibration_click() -> Result<(), String> {
+    crate::commands::blocking(|| with_player(|p| p.call_void("calibrationClick", "()V", &[]))).await
+}

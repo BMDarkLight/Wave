@@ -12982,3 +12982,54 @@ button.stats-rank-row:hover {
   mask-image: none;
   -webkit-mask-image: none;
 }
+
+.sync-card {
+  font-size: 14px;
+}
+.sync-signal,
+.sync-adjust label,
+.sync-adjust > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.sync-signal span {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: rgba(var(--ink), 0.14);
+  box-shadow: inset 0 0 0 1px rgba(var(--ink), 0.14);
+}
+.sync-signal .is-lit {
+  background: var(--text);
+  box-shadow: 0 0 16px rgba(var(--ink), 0.55);
+}
+.sync-adjust {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.sync-adjust output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.sync-adjust input {
+  width: 100%;
+  height: 32px;
+  accent-color: var(--text);
+  margin: 0;
+}
+.sync-adjust button {
+  color: var(--text);
+  background: rgba(var(--ink), 0.06);
+  border: 0;
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+.sync-adjust button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

@@ -507,3 +507,10 @@ class MediaSessionPlugin: Plugin {
 func initPlugin() -> Plugin {
     return MediaSessionPlugin()
 }
+
+@_cdecl("wave_bluetooth_output")
+public func waveBluetoothOutput() -> Bool {
+    AVAudioSession.sharedInstance().currentRoute.outputs.contains {
+        [.bluetoothA2DP, .bluetoothLE, .bluetoothHFP].contains($0.portType)
+    }
+}

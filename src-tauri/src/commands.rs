@@ -5760,3 +5760,18 @@ mod tests {
         assert!(!track.is_saf_uri);
     }
 }
+
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn bluetooth_output() -> Result<bool, String> {
+    #[cfg(target_os = "android")]
+    return blocking(crate::android::audio::bluetooth_output).await;
+    #[cfg(target_os = "ios")]
+    {
+        extern "C" {
+            fn wave_bluetooth_output() -> bool;
+        }
+        // Reads the current system route without requesting device discovery.
+        Ok(unsafe { wave_bluetooth_output() })
+    }
+}

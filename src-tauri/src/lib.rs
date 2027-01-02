@@ -584,6 +584,10 @@ pub fn run() {
             commands::set_close_action,
             commands::toggle_close_action,
             commands::host_os,
+            #[cfg(mobile)]
+            commands::bluetooth_output,
+            #[cfg(target_os = "android")]
+            android::audio::calibration_click,
             #[cfg(target_os = "android")]
             android::audio::android_audio_routes,
             #[cfg(target_os = "android")]
