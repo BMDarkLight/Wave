@@ -12642,10 +12642,22 @@ button.stats-rank-row:hover {
   }
   /* The window targets reach the edges, including the top-right pixel
      when maximized. Keep the drag region out of their hit boxes. */
+  .app-container:has(.controls-right) {
+    --toolbar-center: 27px;
+  }
+  .app-container:has(.controls-right) .sidebar {
+    padding-top: calc(var(--toolbar-center) - 20px);
+  }
+  .app-container.compact-sidebar:has(.controls-right) .sidebar {
+    padding-top: calc(var(--toolbar-center) - 16px);
+  }
+  .app-container.compact-sidebar:has(.controls-right) .brand-mark {
+    flex-shrink: 0;
+  }
   .window-strip.controls-right {
     inset: 0 0 auto auto;
     width: max-content;
-    height: 54px;
+    height: calc(2 * var(--toolbar-center));
     align-items: center;
     --caption-width: 38px;
   }
@@ -12669,7 +12681,7 @@ button.stats-rank-row:hover {
     margin-right: 6px;
   }
   .app-container:has(.controls-right) .main-content > .home-header {
-    padding-top: 8px;
+    padding-top: calc(var(--toolbar-center) - 19px);
     padding-bottom: 14px;
   }
   .app-container:has(.controls-right):not(.panel-open)
