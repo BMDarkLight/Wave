@@ -149,7 +149,7 @@ pub(crate) fn multicast_interfaces() -> Vec<Ipv4Addr> {
             found.push(ip);
         }
     };
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "ios")))]
     if let Ok(interfaces) = nix::ifaddrs::getifaddrs() {
         use nix::net::if_::InterfaceFlags;
         for interface in interfaces {
@@ -168,7 +168,7 @@ pub(crate) fn multicast_interfaces() -> Vec<Ipv4Addr> {
     }
     // Without an interface list, the route to each private range names the
     // address the system would send from.
-    #[cfg(not(unix))]
+    #[cfg(any(not(unix), target_os = "ios"))]
     for probe in [
         "192.168.1.1:9",
         "10.0.0.1:9",

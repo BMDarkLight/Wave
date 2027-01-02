@@ -300,12 +300,12 @@ impl api::Host for AppHost {
         query: &str,
     ) -> Result<Vec<crate::sources::youtube::Candidate>, String> {
         self.online_play()?;
-        #[cfg(not(target_os = "android"))]
+        #[cfg(desktop)]
         return crate::sources::youtube::router::direct::search(&self.0, query);
-        #[cfg(target_os = "android")]
+        #[cfg(mobile)]
         {
             let _ = query;
-            Err("Android can't run yt-dlp".into())
+            Err("Mobile devices cannot run yt-dlp".into())
         }
     }
 
@@ -315,12 +315,12 @@ impl api::Host for AppHost {
         itag: Option<&str>,
     ) -> Result<crate::sources::youtube::Stream, String> {
         self.online_play()?;
-        #[cfg(not(target_os = "android"))]
+        #[cfg(desktop)]
         return crate::sources::youtube::router::direct::stream(&self.0, video_id, itag);
-        #[cfg(target_os = "android")]
+        #[cfg(mobile)]
         {
             let _ = (video_id, itag);
-            Err("Android can't run yt-dlp".into())
+            Err("Mobile devices cannot run yt-dlp".into())
         }
     }
 

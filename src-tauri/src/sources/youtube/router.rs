@@ -49,7 +49,7 @@ pub const PREFETCH: usize = 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
     /// yt-dlp on this computer. Never on Android, which can't run it.
-    #[cfg_attr(target_os = "android", allow(dead_code))]
+    #[cfg_attr(mobile, allow(dead_code))]
     Direct,
     /// A paired desktop Wave, relaying through its own yt-dlp.
     Wave,
@@ -377,7 +377,7 @@ pub(crate) fn public_way(kind: Kind, base: &str) -> Box<dyn Way> {
 
 /// Answers a paired Wave from this computer's own yt-dlp. Never passes the
 /// request on, so two Waves can't send it round in circles.
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub mod direct {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
@@ -435,7 +435,7 @@ mod app_ways {
     type Listing = Mutex<Option<(Instant, Vec<String>)>>;
 
     pub struct AppWays {
-        #[cfg_attr(target_os = "android", allow(dead_code))]
+        #[cfg_attr(mobile, allow(dead_code))]
         app: tauri::AppHandle,
         invidious: Listing,
         piped: Listing,
@@ -478,7 +478,7 @@ mod app_ways {
     impl Ways for AppWays {
         fn ways(&self) -> Vec<Box<dyn Way>> {
             let mut ways: Vec<Box<dyn Way>> = Vec::new();
-            #[cfg(not(target_os = "android"))]
+            #[cfg(desktop)]
             if crate::sources::youtube::commands::tools_installed(&self.app) {
                 ways.push(Box::new(Direct(self.app.clone())));
             }
@@ -502,10 +502,10 @@ mod app_ways {
         }
     }
 
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     struct Direct(tauri::AppHandle);
 
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     impl Way for Direct {
         fn key(&self) -> String {
             "direct".into()

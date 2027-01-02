@@ -26,7 +26,7 @@ pub struct OnlinePlayStatusDto {
     pub deno_version: Option<String>,
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 mod desktop {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -127,7 +127,7 @@ mod desktop {
 }
 
 /// Where yt-dlp and Deno live.
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub fn tools_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     desktop::tools_dir(app)
 }
@@ -136,16 +136,16 @@ pub fn tools_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
 /// installed. Android can't run them, and plays through paired Waves and
 /// public servers instead, so it needs nothing installed.
 pub fn ready(app: &AppHandle) -> bool {
-    cfg!(target_os = "android") || tools_installed(app)
+    cfg!(mobile) || tools_installed(app)
 }
 
 /// Whether both programs are on disk, so Online play may be switched on.
 pub fn tools_installed(app: &AppHandle) -> bool {
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     {
         desktop::tools_dir(app).is_ok_and(|dir| super::tools::all_installed(&dir))
     }
-    #[cfg(target_os = "android")]
+    #[cfg(mobile)]
     {
         let _ = app;
         false
@@ -155,20 +155,20 @@ pub fn tools_installed(app: &AppHandle) -> bool {
 /// Announce available runtime updates on a background thread once a day has
 /// passed since the last check. Nothing is overwritten without the user's say.
 pub fn check_updates_in_background(app: &AppHandle) {
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     {
         let app = app.clone();
         std::thread::spawn(move || desktop::check_in_background(&app));
     }
-    #[cfg(target_os = "android")]
+    #[cfg(mobile)]
     let _ = app;
 }
 
 /// Event carrying `Vec<ToolUpdate>` when newer runtimes are available.
 pub const UPDATE_AVAILABLE_EVENT: &str = "online-play-update-available";
 
-#[cfg(target_os = "android")]
-fn android_status() -> OnlinePlayStatusDto {
+#[cfg(mobile)]
+fn mobile_status() -> OnlinePlayStatusDto {
     OnlinePlayStatusDto {
         supported: true,
         installed: true,
@@ -180,12 +180,12 @@ fn android_status() -> OnlinePlayStatusDto {
 
 #[tauri::command]
 pub async fn online_play_status(app: AppHandle) -> Result<OnlinePlayStatusDto, String> {
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     return crate::commands::blocking(move || desktop::status(&app)).await;
-    #[cfg(target_os = "android")]
+    #[cfg(mobile)]
     {
         let _ = app;
-        Ok(android_status())
+        Ok(mobile_status())
     }
 }
 
@@ -193,9 +193,9 @@ pub async fn online_play_status(app: AppHandle) -> Result<OnlinePlayStatusDto, S
 /// progress on `online-play-install-progress`.
 #[tauri::command]
 pub async fn online_play_install(app: AppHandle) -> Result<OnlinePlayStatusDto, String> {
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     return crate::commands::blocking(move || desktop::install(&app)).await;
-    #[cfg(target_os = "android")]
+    #[cfg(mobile)]
     {
         let _ = app;
         Err("Online play is not available on Android".into())
@@ -205,21 +205,21 @@ pub async fn online_play_install(app: AppHandle) -> Result<OnlinePlayStatusDto, 
 /// Delete both programs. The caller turns the setting off.
 #[tauri::command]
 pub async fn online_play_remove(app: AppHandle) -> Result<OnlinePlayStatusDto, String> {
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     return crate::commands::blocking(move || desktop::remove(&app)).await;
-    #[cfg(target_os = "android")]
+    #[cfg(mobile)]
     {
         let _ = app;
-        Ok(android_status())
+        Ok(mobile_status())
     }
 }
 
 /// Check GitHub for newer yt-dlp or Deno builds without installing them.
 #[tauri::command]
 pub async fn online_play_check_updates(app: AppHandle) -> Result<Vec<super::ToolUpdate>, String> {
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     return crate::commands::blocking(move || desktop::check(&app)).await;
-    #[cfg(target_os = "android")]
+    #[cfg(mobile)]
     {
         let _ = app;
         Ok(Vec::new())
@@ -231,9 +231,9 @@ pub async fn online_play_check_updates(app: AppHandle) -> Result<Vec<super::Tool
 /// builds whose checksum differs are replaced.
 #[tauri::command]
 pub async fn online_play_update(app: AppHandle) -> Result<OnlinePlayStatusDto, String> {
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     return crate::commands::blocking(move || desktop::install(&app)).await;
-    #[cfg(target_os = "android")]
+    #[cfg(mobile)]
     {
         let _ = app;
         Err("Online play is not available on Android".into())

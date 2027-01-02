@@ -68,7 +68,7 @@ struct Found {
     release_url: String,
     apk: Option<Asset>,
     /// Desktop: the package size, for download progress.
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     download_size: Option<u64>,
 }
 
@@ -77,11 +77,11 @@ pub struct UpdaterState {
     found: Mutex<Option<Found>>,
     downloading: AtomicBool,
     /// Desktop: the signed package for the release the last check found.
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     package: Mutex<Option<tauri_plugin_updater::Update>>,
     /// Desktop: that package once downloaded and verified, until Wave
     /// restarts into it.
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     package_bytes: Mutex<Option<(Version, Vec<u8>)>>,
 }
 
@@ -93,7 +93,7 @@ impl UpdaterState {
             .map_err(|_| "Update state lock poisoned".to_string())
     }
 
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     fn package(&self) -> Result<Option<tauri_plugin_updater::Update>, String> {
         self.package
             .lock()
@@ -101,7 +101,7 @@ impl UpdaterState {
             .map_err(|_| "Update state lock poisoned".to_string())
     }
 
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     fn forget_package(&self) -> Result<(), String> {
         *self
             .package
@@ -115,7 +115,7 @@ impl UpdaterState {
     }
 
     /// Whether the package for `version` is downloaded and waiting.
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     fn package_ready(&self, version: Version) -> bool {
         self.package_bytes
             .lock()
@@ -181,7 +181,7 @@ fn pick_apk<'a>(assets: &'a [Asset], abi: &str) -> Option<&'a Asset> {
 }
 
 /// Size of the release asset `latest.json` points at, for the Settings page.
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn package_size(assets: &[Asset], url: &str) -> Option<u64> {
     let name = url.rsplit('/').next()?;
     assets.iter().find(|a| a.name == name).map(|a| a.size)
@@ -255,7 +255,7 @@ pub fn check(app: &AppHandle, state: &UpdaterState) -> Result<UpdateCheckDto, St
             .found
             .lock()
             .map_err(|_| "Update state lock poisoned")? = None;
-        #[cfg(not(target_os = "android"))]
+        #[cfg(desktop)]
         state.forget_package()?;
         // A "ready to install" left from the update that is now running.
         #[cfg(target_os = "android")]
@@ -298,8 +298,15 @@ pub fn check(app: &AppHandle, state: &UpdaterState) -> Result<UpdateCheckDto, St
         downloaded,
         update_hint: None,
     };
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     let offer = desktop_offer(app, state, version, &release.assets)?;
+    #[cfg(target_os = "ios")]
+    let offer = Offer {
+        download_size: None,
+        downloadable: false,
+        downloaded: false,
+        update_hint: None,
+    };
     // Downloaded on an earlier launch and not installed yet: say so again.
     // Not downloaded and nothing downloading: a progress notification left by
     // a download the system killed would otherwise stay up for good, since it
@@ -327,7 +334,7 @@ pub fn check(app: &AppHandle, state: &UpdaterState) -> Result<UpdateCheckDto, St
         version,
         release_url,
         apk,
-        #[cfg(not(target_os = "android"))]
+        #[cfg(desktop)]
         download_size: offer.download_size,
     });
     Ok(dto)
@@ -343,7 +350,7 @@ struct Offer {
 
 /// Look up the signed package for `version`, unless a package manager looks
 /// after this copy of Wave, and remember it for the download.
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn desktop_offer(
     app: &AppHandle,
     state: &UpdaterState,
@@ -410,7 +417,7 @@ pub fn download(app: &AppHandle, state: &UpdaterState) -> Result<(), String> {
     let found = state
         .found()?
         .ok_or("There is no update to download. Check for updates first.")?;
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     if let Some(package) = state.package()? {
         return download_package(app, state, &found, &package);
     }
@@ -451,7 +458,7 @@ pub fn download(app: &AppHandle, state: &UpdaterState) -> Result<(), String> {
     result
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn download_package(
     app: &AppHandle,
     state: &UpdaterState,
@@ -544,7 +551,7 @@ pub fn install(app: &AppHandle, state: &UpdaterState) -> Result<(), String> {
     let found = state
         .found()?
         .ok_or("There is no update to install. Check for updates first.")?;
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     if let Some(package) = state.package()? {
         let bytes = state
             .package_bytes
@@ -641,7 +648,7 @@ pub(crate) fn open_url(url: &str) -> Result<(), String> {
     crate::android::app_updater::open_url(url)
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub(crate) fn open_url(url: &str) -> Result<(), String> {
     use std::process::Command;
 
@@ -728,7 +735,7 @@ mod tests {
         );
     }
 
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     #[test]
     fn sizes_the_package_latest_json_points_at() {
         let assets = [
@@ -792,4 +799,15 @@ mod tests {
             .query_pairs()
             .any(|(k, v)| k == "body" && v.contains("[report cut to fit the link]")));
     }
+}
+
+#[cfg(target_os = "ios")]
+pub(crate) fn open_url(url: &str) -> Result<(), String> {
+    extern "C" {
+        fn wave_open_url(url: *const std::ffi::c_char);
+    }
+    let url = std::ffi::CString::new(url).map_err(|err| err.to_string())?;
+    // Swift copies the string before dispatching to the main thread.
+    unsafe { wave_open_url(url.as_ptr()) };
+    Ok(())
 }

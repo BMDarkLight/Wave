@@ -12,10 +12,10 @@
 //! TCP control socket for `wave playback …` subcommands, and shows a system
 //! tray / menu-bar icon with playlist and transport controls.
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 use muda::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use serde::{Deserialize, Serialize};
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 use tray_icon::{TrayIconBuilder, TrayIconEvent};
 
 use crate::app_paths::{daemon_state_path, library_db_path};
@@ -231,15 +231,15 @@ struct DaemonState {
 
 struct SharedState(Arc<Mutex<DaemonState>>);
 
-#[cfg(all(not(target_os = "windows"), not(target_os = "android")))]
+#[cfg(all(not(target_os = "windows"), desktop))]
 struct DaemonMedia {
     controls: Option<souvlaki::MediaControls>,
 }
 
-#[cfg(any(target_os = "windows", target_os = "android"))]
+#[cfg(any(target_os = "windows", mobile))]
 struct DaemonMedia;
 
-#[cfg(all(not(target_os = "windows"), not(target_os = "android")))]
+#[cfg(all(not(target_os = "windows"), desktop))]
 fn normalize_daemon_cover_url(cover_url: Option<&str>) -> Option<String> {
     let url = cover_url?.trim();
     if url.is_empty() {
@@ -266,7 +266,7 @@ fn normalize_daemon_cover_url(cover_url: Option<&str>) -> Option<String> {
         .or_else(|| Some(format!("file://{}", abs.to_string_lossy())))
 }
 
-#[cfg(all(not(target_os = "windows"), not(target_os = "android")))]
+#[cfg(all(not(target_os = "windows"), desktop))]
 impl DaemonMedia {
     fn new() -> Self {
         use souvlaki::{MediaControls, PlatformConfig};
@@ -326,7 +326,7 @@ impl DaemonMedia {
     }
 }
 
-#[cfg(any(target_os = "windows", target_os = "android"))]
+#[cfg(any(target_os = "windows", mobile))]
 impl DaemonMedia {
     fn new() -> Self {
         Self
@@ -491,7 +491,7 @@ pub fn run_daemon() {
         listen_skip: false,
         seen_revision: None,
     }));
-    #[cfg(all(not(target_os = "windows"), not(target_os = "android")))]
+    #[cfg(all(not(target_os = "windows"), desktop))]
     listen_for_media_keys(&state);
 
     let listener = TcpListener::bind("127.0.0.1:0").unwrap_or_else(|e| {
@@ -518,10 +518,10 @@ pub fn run_daemon() {
     let tooltip_for_tick = Arc::clone(&tooltip);
     std::thread::spawn(move || playback_tick_loop(tick_state, tooltip_for_tick));
 
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     run_tray_loop(state, tooltip);
 
-    #[cfg(target_os = "android")]
+    #[cfg(mobile)]
     {
         // On Android, we don't run the tray loop - the main thread handles the daemon
         loop {
@@ -1288,7 +1288,7 @@ fn finish_listen(state: &mut DaemonState) {
 
 // ── Tray icon ─────────────────────────────────────────────────────────────────
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn run_tray_loop(state: Arc<Mutex<DaemonState>>, tooltip: Arc<Mutex<String>>) {
     let icon = load_tray_icon().unwrap_or_else(|e| {
         eprintln!("Failed to load tray icon: {e}");
@@ -1369,7 +1369,7 @@ fn run_tray_loop(state: Arc<Mutex<DaemonState>>, tooltip: Arc<Mutex<String>>) {
 }
 
 /// Dispatch OS events required for tray context menus (especially on Windows/macOS).
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn pump_tray_events() {
     #[cfg(windows)]
     {
@@ -1394,7 +1394,7 @@ fn pump_tray_events() {
     }
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn handle_menu_event(shared: &SharedState, id: &str) {
     if id == "play_pause" {
         toggle_play_pause(shared);
@@ -1439,7 +1439,7 @@ fn handle_menu_event(shared: &SharedState, id: &str) {
 
 /// Move to the next or previous track from outside a daemon request: the
 /// tray menu or a media key.
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn skip(shared: &SharedState, forward: bool) {
     if let Err(e) = prepare_skip(&shared.0, forward) {
         tracing::warn!("Could not skip: {e}");
@@ -1470,7 +1470,7 @@ fn skip(shared: &SharedState, forward: bool) {
 /// Center on macOS, MPRIS on Linux). They arrive on a thread the system
 /// owns, so they are passed to one of the daemon's own, which can wait for
 /// the state lock and for a remote track to buffer.
-#[cfg(all(not(target_os = "windows"), not(target_os = "android")))]
+#[cfg(all(not(target_os = "windows"), desktop))]
 fn listen_for_media_keys(state: &Arc<Mutex<DaemonState>>) {
     let (tx, rx) = std::sync::mpsc::channel();
     state
@@ -1494,10 +1494,10 @@ fn listen_for_media_keys(state: &Arc<Mutex<DaemonState>>) {
 }
 
 /// How far a media seek key moves when the system does not say.
-#[cfg(all(not(target_os = "windows"), not(target_os = "android")))]
+#[cfg(all(not(target_os = "windows"), desktop))]
 const MEDIA_SEEK_STEP: Duration = Duration::from_secs(5);
 
-#[cfg(all(not(target_os = "windows"), not(target_os = "android")))]
+#[cfg(all(not(target_os = "windows"), desktop))]
 fn handle_media_event(shared: &SharedState, event: souvlaki::MediaControlEvent) {
     use souvlaki::{MediaControlEvent, SeekDirection};
 
@@ -1600,13 +1600,13 @@ fn play_pause_label(state: &DaemonState) -> &'static str {
     }
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn refresh_tray_menu(tray: &tray_icon::TrayIcon, state: &Arc<Mutex<DaemonState>>) {
     let menu = build_tray_menu(state);
     tray.set_menu(Some(Box::new(menu)));
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn build_tray_menu(state: &Arc<Mutex<DaemonState>>) -> Menu {
     let menu = Menu::new();
 
@@ -1647,7 +1647,7 @@ fn build_tray_menu(state: &Arc<Mutex<DaemonState>>) -> Menu {
     menu
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 fn load_tray_icon() -> Result<tray_icon::Icon, String> {
     #[cfg(target_os = "macos")]
     let bytes = include_bytes!("../icons/tray-template.png");

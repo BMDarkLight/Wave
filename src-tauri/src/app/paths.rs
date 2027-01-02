@@ -79,7 +79,7 @@ pub fn instance_lock_path() -> PathBuf {
     data_dir().join("wave-instance.lock")
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn data_root() -> Option<PathBuf> {
     std::env::var("HOME")
         .ok()
@@ -114,6 +114,7 @@ fn data_root() -> Option<PathBuf> {
 
 #[cfg(not(any(
     target_os = "macos",
+    target_os = "ios",
     target_os = "linux",
     target_os = "windows",
     target_os = "android"

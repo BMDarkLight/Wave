@@ -76,10 +76,10 @@ gtk = "0.18"
 
 # Lists network interfaces for DLNA discovery and sharing, and names the
 # shared library after the machine.
-[target.'cfg(unix)'.dependencies]
+[target.'cfg(all(unix, not(target_os = "ios")))'.dependencies]
 nix = { version = "0.30", default-features = false, features = ["net", "hostname"] }
 
-[target.'cfg(not(target_os = "android"))'.dependencies]
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri = { version = "2.11", features = ["protocol-asset", "tray-icon"] }
 # Without libxdo, which they only need to fake keypresses for Copy and
 # Paste menu items Wave doesn't have; it would be one more package to install.

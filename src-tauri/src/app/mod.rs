@@ -6,12 +6,12 @@
 // and additional terms (attribution and fork-marking requirements).
 // https://github.com/BMDarkLight/Wave
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub mod desktop_update;
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub mod launch;
 pub mod library_recovery;
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub mod open_files;
 pub mod paths;
 pub mod settings;

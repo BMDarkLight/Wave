@@ -40,7 +40,7 @@ fn metadata_client() -> &'static Client {
     })
 }
 
-const SUPPORTED_EXTENSIONS: &[&str] = &[
+pub(crate) const SUPPORTED_EXTENSIONS: &[&str] = &[
     "aac", "aiff", "alac", "caf", "flac", "m4a", "m4b", "m4p", "mka", "mkv", "mp1", "mp2", "mp3",
     "mp4", "oga", "ogg", "opus", "wav", "wave", "weba",
 ];

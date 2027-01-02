@@ -19,14 +19,14 @@
 
 pub mod commands;
 pub mod invidious;
-#[cfg(all(test, not(target_os = "android")))]
+#[cfg(all(test, desktop))]
 mod live;
 pub mod matching;
 pub mod piped;
 pub mod router;
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub mod tools;
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub mod ytdlp;
 
 /// A newer release of an installed program, found without downloading it.

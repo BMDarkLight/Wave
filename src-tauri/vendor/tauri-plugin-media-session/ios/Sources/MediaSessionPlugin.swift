@@ -37,6 +37,7 @@ struct MediaActionPayload: Encodable {
 // MARK: - Plugin
 
 class MediaSessionPlugin: Plugin {
+    var pendingImport: Invoke?
     private let tag = "plugin/media-session"
 
     // Merge state — omitted fields in updateState keep their previous values

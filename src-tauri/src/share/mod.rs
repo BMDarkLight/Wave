@@ -433,7 +433,11 @@ fn device_name() -> String {
     {
         "Android".to_string()
     }
-    #[cfg(all(unix, not(target_os = "android")))]
+    #[cfg(target_os = "ios")]
+    {
+        "iOS".to_string()
+    }
+    #[cfg(all(unix, desktop))]
     {
         nix::unistd::gethostname()
             .ok()

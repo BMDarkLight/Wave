@@ -33,3 +33,8 @@ dist-ssr
 .env
 
 .claude
+# Generated iOS projects and Tauri Swift bindings
+/src-tauri/gen/apple/
+/src-tauri/vendor/tauri-plugin-media-session/.tauri/
+/src-tauri/vendor/tauri-plugin-media-session/ios/Package.resolved
+/build/ios/

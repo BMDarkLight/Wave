@@ -99,7 +99,7 @@ pub fn base_for_typed(typed: &str) -> Result<(String, Ipv4Addr), String> {
 /// default route: each local network's own broadcast address.
 fn broadcast_addresses() -> Vec<Ipv4Addr> {
     let mut found: Vec<Ipv4Addr> = Vec::new();
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "ios")))]
     if let Ok(interfaces) = nix::ifaddrs::getifaddrs() {
         use nix::net::if_::InterfaceFlags;
         for interface in interfaces {
@@ -126,7 +126,7 @@ fn broadcast_addresses() -> Vec<Ipv4Addr> {
         }
     }
     // Without the netmasks, each address's /24, the usual home network.
-    #[cfg(not(unix))]
+    #[cfg(any(not(unix), target_os = "ios"))]
     for ip in crate::remote::dlna::multicast_interfaces() {
         if !ip.is_unspecified() && !ip.is_loopback() && crate::share::http::is_local(IpAddr::V4(ip))
         {

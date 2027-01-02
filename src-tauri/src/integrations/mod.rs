@@ -9,6 +9,7 @@
 #[cfg(target_os = "macos")]
 pub mod app_menu;
 pub mod gui_tray;
+#[cfg_attr(target_os = "ios", path = "ios_media.rs")]
 pub mod media_controls;
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub mod mini_player;

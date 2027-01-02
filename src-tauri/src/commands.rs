@@ -1570,18 +1570,18 @@ pub async fn reshuffle_mashup(
 /// Replace the queue with `paths` and play `paths[index]`.
 /// When the last file-manager open arrived, to tell a multi-file selection
 /// apart from a new choice.
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 static LAST_OPEN: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 /// Opens run one at a time, so a later batch never lands in a queue that an
 /// earlier one is about to replace.
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 static OPENING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 const OPEN_BATCH_GAP: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// Play audio files opened from outside Wave, in order, replacing the queue.
 /// With `mini`, they play in the mini player.
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub(crate) fn open_audio_files(app: &tauri::AppHandle, files: Vec<String>, mini: bool) {
     if files.is_empty() {
         return;
@@ -1650,7 +1650,7 @@ pub(crate) fn open_audio_files(app: &tauri::AppHandle, files: Vec<String>, mini:
 
 /// Play the audio files dropped on a window, and return the folders in the
 /// drop, which the frontend turns into playlists. Anything else is ignored.
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn open_dropped(
     paths: Vec<String>,
@@ -1668,19 +1668,19 @@ pub async fn open_dropped(
     Ok(crate::dto::DroppedDto { played, folders })
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn show_mini_player(app: tauri::AppHandle) -> Result<(), String> {
     crate::integrations::mini_player::collapse(&app)
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn expand_mini_player(app: tauri::AppHandle) -> Result<(), String> {
     crate::integrations::mini_player::expand(&app)
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn close_mini_player(app: tauri::AppHandle) -> Result<(), String> {
     crate::integrations::mini_player::close(&app);

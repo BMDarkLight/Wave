@@ -158,3 +158,35 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         })
         .build()
 }
+
+#[cfg(target_os = "ios")]
+impl<R: Runtime> MediaSession<R> {
+    pub fn pick_audio(
+        &self,
+        multiple: bool,
+        folder: bool,
+        extensions: &[&str],
+    ) -> Result<Vec<String>, String> {
+        #[derive(serde::Deserialize)]
+        struct Selection {
+            paths: Vec<String>,
+        }
+        #[derive(Serialize)]
+        struct Options<'a> {
+            multiple: bool,
+            folder: bool,
+            extensions: &'a [&'a str],
+        }
+        self.0
+            .run_mobile_plugin::<Selection>(
+                "pickAudio",
+                Options {
+                    multiple,
+                    folder,
+                    extensions,
+                },
+            )
+            .map(|result| result.paths)
+            .map_err(|e| e.to_string())
+    }
+}

@@ -6,7 +6,7 @@
 // and additional terms (attribution and fork-marking requirements).
 // https://github.com/BMDarkLight/Wave
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 mod inner {
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::{Mutex, OnceLock};
@@ -516,10 +516,10 @@ mod inner {
     }
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub use inner::setup;
 
-#[cfg(target_os = "android")]
+#[cfg(mobile)]
 pub fn setup(_app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }

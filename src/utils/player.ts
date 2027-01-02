@@ -332,6 +332,9 @@ export const selectAudioFile = async (
 ): Promise<string[] | null> => {
   await tauriInitialized;
 
+  if ((await safeInvokeHostOs()) === "ios") {
+    return safeInvoke<string[]>("pick_ios_audio", { multiple, folder: false });
+  }
   if (!openFn) {
     throw new Error(TAURI_UNAVAILABLE);
   }
@@ -401,6 +404,16 @@ export const selectAudioFile = async (
 export const selectAudioFolder = async (): Promise<string | null> => {
   await tauriInitialized;
 
+  if ((await safeInvokeHostOs()) === "ios") {
+    return (
+      (
+        await safeInvoke<string[]>("pick_ios_audio", {
+          multiple: false,
+          folder: true,
+        })
+      )[0] ?? null
+    );
+  }
   if (!openFn) {
     throw new Error(TAURI_UNAVAILABLE);
   }
@@ -1888,8 +1901,8 @@ export const listenToMediaControls = async (
   // media-session plugin rather than the desktop `media-control-*` events.
   let unregisterPlugin: (() => void) | null = null;
   try {
-    const { isAndroid } = await import("./platform");
-    if (await isAndroid()) {
+    const { isMobileHost } = await import("./platform");
+    if (await isMobileHost()) {
       const { onMediaSessionAction } = await import("./mediaSessionPlugin");
       const listener = await onMediaSessionAction((event) => {
         switch (event.action) {
@@ -1928,7 +1941,7 @@ export const listenToMediaControls = async (
       }
     }
   } catch (error) {
-    console.warn("Failed to attach Android media-session listener:", error);
+    console.warn("Failed to attach mobile media-session listener:", error);
   }
 
   return () => {

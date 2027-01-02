@@ -52,8 +52,8 @@ fn pan_addresses() -> Vec<String> {
     let Some(port) = crate::share::port() else {
         return Vec::new();
     };
-    let mut addresses = Vec::new();
-    #[cfg(unix)]
+    let mut addresses: Vec<String> = Vec::new();
+    #[cfg(all(unix, not(target_os = "ios")))]
     {
         #[cfg(target_os = "macos")]
         let mac_pan = std::process::Command::new("/usr/sbin/networksetup")

@@ -73,7 +73,7 @@ import type {
   PlaylistInfo,
   ThemeMode,
 } from "../utils/player";
-import { isAndroid } from "../utils/platform";
+import { isAndroid, isMobileHost } from "../utils/platform";
 import { formatBytes } from "../utils/format";
 import { clearSourceCache, getSourceCacheUsage } from "../utils/remote";
 import type { WavePeer } from "../utils/peers";
@@ -499,6 +499,7 @@ export default function MobileSettings({
         setOnAndroid(true);
         return;
       }
+      if (await isMobileHost()) return;
       setShowAudioOutput(true);
       getCloseAction()
         .then(setCloseActionState)

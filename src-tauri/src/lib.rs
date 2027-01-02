@@ -34,9 +34,9 @@ mod tag_edit;
 mod waveform_service;
 pub mod win_console;
 
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 use app::launch;
-#[cfg(not(target_os = "android"))]
+#[cfg(desktop)]
 pub use app::open_files;
 pub use app::paths as app_paths;
 pub use app::settings as app_settings;
@@ -55,7 +55,7 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 pub fn run() {
     // Single-instance locking is a desktop concern. On Android, HOME/cwd-based
     // lock paths are unreliable and can abort launch before the UI starts.
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     let _instance = single_instance::try_acquire(single_instance::InstanceMode::Gui)
         .unwrap_or_else(|e| {
             // Launched again while Wave sits hidden in the tray: bring that
@@ -76,7 +76,7 @@ pub fn run() {
 
     let builder = tauri::Builder::default();
     // Installs signed desktop releases; Android updates through its own APK flow.
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
     builder
@@ -243,7 +243,7 @@ pub fn run() {
 
             // Files opened from the file manager play in the mini player, and
             // the full window stays hidden for them.
-            #[cfg(not(target_os = "android"))]
+            #[cfg(desktop)]
             {
                 let handoff_app = app.handle().clone();
                 if let Err(e) = open_files::listen(move |files| {
@@ -341,7 +341,7 @@ pub fn run() {
                     crate::app::theme::keep_chosen(&webview, mode, *shown);
                 }
             }
-            #[cfg(not(target_os = "android"))]
+            #[cfg(desktop)]
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == integrations::mini_player::LABEL {
                     api.prevent_close();
@@ -378,7 +378,7 @@ pub fn run() {
                         let _ = window.hide();
                     }
                     // The hidden mini player would otherwise keep Wave running.
-                    #[cfg(not(target_os = "android"))]
+                    #[cfg(desktop)]
                     CloseAction::Quit
                         if app
                             .get_webview_window(integrations::mini_player::LABEL)
@@ -391,6 +391,8 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(target_os = "ios")]
+            media_controls::pick_ios_audio,
             commands::play_track,
             commands::play_tracks,
             commands::pause_track,
@@ -556,13 +558,13 @@ pub fn run() {
             commands::open_release_page,
             commands::open_repository,
             commands::open_crash_issue,
-            #[cfg(not(target_os = "android"))]
+            #[cfg(desktop)]
             commands::open_dropped,
-            #[cfg(not(target_os = "android"))]
+            #[cfg(desktop)]
             commands::show_mini_player,
-            #[cfg(not(target_os = "android"))]
+            #[cfg(desktop)]
             commands::expand_mini_player,
-            #[cfg(not(target_os = "android"))]
+            #[cfg(desktop)]
             commands::close_mini_player,
             peers::commands::list_wave_peers,
             peers::commands::sync_wave_peer,
@@ -615,7 +617,7 @@ pub fn run() {
             // Quitting from the app menu or the dock (no exit code) while
             // sharing in the background only puts the windows away. Quit in
             // the tray menu exits with a code and still ends Wave.
-            #[cfg(not(target_os = "android"))]
+            #[cfg(desktop)]
             if let tauri::RunEvent::ExitRequested {
                 code: None, api, ..
             } = &_event
@@ -648,7 +650,7 @@ pub fn run() {
             // now rather than when its announcement runs out.
             if let tauri::RunEvent::Exit = _event {
                 let _ = peers::bluetooth::stop();
-                #[cfg(not(target_os = "android"))]
+                #[cfg(desktop)]
                 open_files::stop_listening();
                 // On Android the window can go while the process stays to
                 // share in the background, held by its foreground service.
