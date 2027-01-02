@@ -83,6 +83,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="1.5.2" date="2027-01-02">
+      <description>
+        <p>Calibrate Bluetooth playback with a click and flash to align lyrics, progress and the waveform with the sound.</p>
+      </description>
+    </release>
     <release version="1.5.1" date="2027-01-02">
       <description>
         <p>Keep your place on Home, browse playlists with sticky headers and open albums or artists directly from Now Playing while searching.</p>
