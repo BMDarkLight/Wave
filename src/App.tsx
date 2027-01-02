@@ -503,7 +503,7 @@ function App() {
   // Resizable title/album split. Album uses minmax(0, width) so it collapses
   // first when the main pane shrinks; title keeps a larger minimum.
   const [albumColWidth, setAlbumColWidth] = useState(200);
-  const trackGridCols = `48px minmax(200px, 1fr) minmax(0px, ${albumColWidth}px) 64px 40px`;
+  const trackGridCols = `max(48px, var(--position-width)) minmax(200px, 1fr) minmax(0px, ${albumColWidth}px) 64px 40px`;
 
   const handleAlbumColResizeStart = (e: React.MouseEvent) => {
     e.preventDefault();

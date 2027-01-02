@@ -785,7 +785,12 @@ export default function LibraryTrackList({
         ) : (
           <div
             className="track-list"
-            style={{ "--track-grid": trackGridCols } as CSSProperties}
+            style={
+              {
+                "--track-grid": trackGridCols,
+                "--position-width": `${String(playlist.length).length * 0.625}rem`,
+              } as CSSProperties
+            }
           >
             <div className="track-list-header">
               <div className="track-col-index">{sortButton("index", "#")}</div>
