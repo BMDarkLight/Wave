@@ -584,6 +584,10 @@ pub fn run() {
             commands::set_close_action,
             commands::toggle_close_action,
             commands::host_os,
+            #[cfg(target_os = "android")]
+            android::audio::android_audio_routes,
+            #[cfg(target_os = "android")]
+            android::audio::select_android_output,
             commands::left_window_controls,
             commands::take_android_crash_report,
             commands::clear_android_crash_report,

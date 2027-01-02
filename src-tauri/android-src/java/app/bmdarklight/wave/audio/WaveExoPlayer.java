@@ -2,6 +2,9 @@ package app.bmdarklight.wave.audio;
 
 import android.content.Context;
 import android.media.audiofx.Equalizer;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -132,6 +135,79 @@ public final class WaveExoPlayer {
         return inst != null && inst.isPlaying();
     }
 
+    // Device IDs only last for the current connection. Never restore a stale
+    // ID after a reconnect or change Android's global communication route.
+    private volatile AudioDeviceInfo preferredOutput;
+    private long lastOutputRetry = -1;
+    private final AudioDeviceCallback outputListener = new AudioDeviceCallback() {
+        @Override
+        public void onAudioDevicesRemoved(AudioDeviceInfo[] removed) {
+            for (AudioDeviceInfo device : removed) {
+                if (preferredOutput != null && device.getId() == preferredOutput.getId()) {
+                    boolean wasPlaying = player.getPlayWhenReady();
+                    player.pause();
+                    if (crossfadePlayer != null) crossfadePlayer.pause();
+                    applyOutput(null);
+                    if (wasPlaying) app.bmdarklight.wave.MediaNativeBridge.dispatch("pause");
+                    return;
+                }
+            }
+        }
+    };
+
+    private static boolean isBluetooth(AudioDeviceInfo device) {
+        switch (device.getType()) {
+            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+            case AudioDeviceInfo.TYPE_BLE_HEADSET:
+            case AudioDeviceInfo.TYPE_BLE_SPEAKER:
+            case AudioDeviceInfo.TYPE_HEARING_AID:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private AudioManager audioManager() {
+        return (AudioManager) appContext.getSystemService(Context.AUDIO_SERVICE);
+    }
+
+    private void applyOutput(AudioDeviceInfo device) {
+        player.setPreferredAudioDevice(device);
+        if (crossfadePlayer != null) crossfadePlayer.setPreferredAudioDevice(device);
+        preferredOutput = device;
+        lastOutputRetry = -1;
+    }
+
+    public boolean selectOutput(int id) {
+        final boolean[] applied = {false};
+        runOnMainBlocking(() -> {
+            if (id == 0) {
+                applyOutput(null);
+                applied[0] = true;
+                return;
+            }
+            for (AudioDeviceInfo device : audioManager().getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                if (device.getId() == id && isBluetooth(device)) {
+                    applyOutput(device);
+                    applied[0] = true;
+                    return;
+                }
+            }
+        });
+        return applied[0];
+    }
+
+    public String outputRoutes() {
+        org.json.JSONArray devices = new org.json.JSONArray();
+        for (AudioDeviceInfo device : audioManager().getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            if (isBluetooth(device)) {
+                devices.put(new org.json.JSONArray().put(device.getId()).put(device.getProductName().toString()));
+            }
+        }
+        AudioDeviceInfo output = preferredOutput;
+        return new org.json.JSONArray().put(output == null ? 0 : output.getId()).put(devices).toString();
+    }
+
     private AudioAttributes buildAudioAttributes() {
         return new AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
@@ -144,6 +220,7 @@ public final class WaveExoPlayer {
             return;
         }
         player = buildPlayer(/* primary= */ true);
+        audioManager().registerAudioDeviceCallback(outputListener, mainHandler);
         attachEqualizerForPlayer(player, /* crossfade= */ false);
     }
 
@@ -159,6 +236,7 @@ public final class WaveExoPlayer {
                 // Keep the CPU up while decoding with the screen off.
                 .setWakeMode(C.WAKE_MODE_LOCAL)
                 .build();
+        if (preferredOutput != null) built.setPreferredAudioDevice(preferredOutput);
         built.setPlaybackParameters(new PlaybackParameters(playbackSpeed));
         built.addListener(new PlayerEvents(built));
         return built;
@@ -232,6 +310,9 @@ public final class WaveExoPlayer {
             // the call: the resume afterwards comes with no user action, and
             // Android would refuse to start the service again then.
             boolean held = reason != Player.PLAYBACK_SUPPRESSION_REASON_NONE && self.getPlayWhenReady();
+            if (crossfadeActive && crossfadePlayer != null) {
+                crossfadePlayer.setPlayWhenReady(!held && self.getPlayWhenReady());
+            }
             setTransientPause(held);
             app.bmdarklight.wave.MediaNativeBridge.dispatch(held ? "suspend" : "unsuspend");
         }
@@ -242,6 +323,28 @@ public final class WaveExoPlayer {
                 return;
             }
             Log.e(TAG, "Playback error: " + error.getMessage());
+            // A Bluetooth profile switch can invalidate the AudioTrack. Reopen
+            // the sink once, retaining the playlist, position and pause intent.
+            if (error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
+                    || error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+                    || error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_INIT_FAILED
+                    || error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_WRITE_FAILED) {
+                cancelCrossfadeInternal();
+                ended = false;
+                long now = SystemClock.elapsedRealtime();
+                if (lastOutputRetry < 0 || now - lastOutputRetry > 10000) {
+                    lastOutputRetry = now;
+                    mainHandler.postDelayed(() -> {
+                        if (player == self && self.getPlayerError() == error && self.getPlayWhenReady()) {
+                            self.prepare();
+                        }
+                    }, 350);
+                } else {
+                    self.pause();
+                    app.bmdarklight.wave.MediaNativeBridge.dispatch("pause");
+                }
+                return;
+            }
             ended = true;
             playingCached = false;
             cancelCrossfadeInternal();
@@ -773,6 +876,9 @@ public final class WaveExoPlayer {
         runOnMainBlocking(() -> {
             if (player != null) {
                 ended = false;
+                if (player.getPlaybackState() == Player.STATE_IDLE && player.getCurrentMediaItem() != null) {
+                    player.prepare();
+                }
                 player.play();
                 if (crossfadePlayer != null && crossfadeActive) {
                     crossfadePlayer.play();

@@ -11,6 +11,7 @@
 // Settings page: media source folders, playlist management, equalizer,
 // crossfade, audio output (desktop/non-Android), and app reset.
 import { useBackLayer } from "../utils/backLayers";
+import AndroidAudioOutput from "./AndroidAudioOutput";
 import {
   useEffect,
   useId,
@@ -1571,6 +1572,7 @@ export default function MobileSettings({
           </div>
         </section>
 
+        {onAndroid && <AndroidAudioOutput />}
         {showAudioOutput && (
           <section className="mset-section">
             <h2>

@@ -687,3 +687,51 @@ fn call_peak_analyzer(method: &str, uri: &str) -> Result<Vec<f32>, String> {
         .map_err(|e| format!("{method} array read: {e}"))?;
     Ok(values)
 }
+
+#[tauri::command]
+pub async fn android_audio_routes() -> Result<(i32, Vec<(i32, String)>), String> {
+    crate::commands::blocking(|| {
+        with_player(|p| {
+            p.with_env(|env| {
+                let value = env
+                    .call_method(
+                        p.instance.as_obj(),
+                        "outputRoutes",
+                        "()Ljava/lang/String;",
+                        &[],
+                    )
+                    .and_then(|v| v.l())
+                    .map_err(|e| e.to_string())?;
+                let raw: String = env
+                    .get_string(&JString::from(value))
+                    .map_err(|e| e.to_string())?
+                    .into();
+                serde_json::from_str(&raw).map_err(|e| e.to_string())
+            })
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn select_android_output(id: i32) -> Result<(), String> {
+    crate::commands::blocking(move || {
+        with_player(|p| {
+            p.with_env(|env| {
+                let applied = env
+                    .call_method(
+                        p.instance.as_obj(),
+                        "selectOutput",
+                        "(I)Z",
+                        &[JValue::Int(id)],
+                    )
+                    .and_then(|v| v.z())
+                    .map_err(|e| e.to_string())?;
+                applied
+                    .then_some(())
+                    .ok_or_else(|| "That output disconnected. Select a connected device.".into())
+            })
+        })
+    })
+    .await
+}
