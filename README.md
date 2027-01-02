@@ -467,6 +467,11 @@ Playback supports background audio, lock screen controls and Bluetooth.
 The device IPA is **unsigned** and requires signing before installation. See
 [installing on iOS](docs/INSTALL.md#ios) for the simulator and device builds.
 
+Right-sided window controls sit at the top corner. The Wave icon aligns with
+Search and the window buttons on Home.
+
+<img src="docs/screenshots/windows-toolbar.png" alt="Windows Home with raised sidebar and corner controls" width="100%">
+
 ## Bluetooth sync
 
 Connect your headphones or speaker before starting. On Android, open
